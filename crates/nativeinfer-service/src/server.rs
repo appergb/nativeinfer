@@ -430,6 +430,7 @@ where
     }
 
     let result = tokio::select! {
+        biased;
         result = &mut server_task => result
             .map_err(|_| runtime_failed())?
             .map_err(|source| ServiceError::RuntimeFailed { source }),
@@ -1129,6 +1130,61 @@ mod tests {
         assert!(matches!(error, ServiceError::RuntimeFailed { .. }));
         std::net::TcpListener::bind(address)
             .expect("closed signal task cleanup releases the loopback listener");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn completed_server_result_wins_when_shutdown_receiver_is_already_closed() {
+        for _ in 0..32 {
+            let (registration_sender, registration) = oneshot::channel();
+            registration_sender
+                .send(Ok(()))
+                .expect("test signal registration is complete");
+            let (shutdown_sender, shutdown) = oneshot::channel();
+            let (finish_server_sender, finish_server_receiver) = oneshot::channel();
+            let server_task = tokio::spawn(async move {
+                finish_server_receiver
+                    .await
+                    .expect("readiness releases the test server");
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    "original server failure",
+                ))
+            });
+            let server_abort_handle = server_task.abort_handle();
+            let signal_task = tokio::spawn(std::future::pending());
+
+            let error = serve_started(
+                axum_server::Handle::new(),
+                server_task,
+                signal_task,
+                registration,
+                ShutdownSignal {
+                    receiver: shutdown,
+                    coordinator: ReadinessShutdownCoordinator::new(),
+                },
+                std::future::ready(Some(LimitedAddress(
+                    "127.0.0.1:1".parse().expect("test socket address is valid"),
+                ))),
+                move || {
+                    finish_server_sender
+                        .send(())
+                        .expect("readiness releases the test server exactly once");
+                    while !server_abort_handle.is_finished() {
+                        std::thread::yield_now();
+                    }
+                    drop(shutdown_sender);
+                    Ok(())
+                },
+            )
+            .await
+            .expect_err("the original server failure is returned");
+
+            let ServiceError::RuntimeFailed { source } = error else {
+                panic!("server failure remains a runtime failure");
+            };
+            assert_eq!(source.kind(), std::io::ErrorKind::PermissionDenied);
+            assert_eq!(source.to_string(), "original server failure");
+        }
     }
 
     #[tokio::test]
