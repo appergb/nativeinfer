@@ -15,14 +15,13 @@ pub enum Architecture {
     X86_64,
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize, serde::Serialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BackendKind {
     Mlx,
     Onnx,
     Sherpa,
     LlamaCpp,
-    #[default]
     Cpu,
 }
 
@@ -95,7 +94,6 @@ pub struct RuntimeManifest {
     runtime_id: String,
     revision: String,
     license: String,
-    #[serde(default)]
     backend: BackendKind,
     artifacts: Vec<Artifact>,
     platforms: Vec<PlatformSelector>,
@@ -214,7 +212,8 @@ struct RawRuntimeManifest {
     revision: String,
     #[serde(default)]
     license: String,
-    backend: BackendKind,
+    #[serde(default)]
+    backend: Option<BackendKind>,
     #[serde(default)]
     artifacts: Vec<RawArtifact>,
     #[serde(default)]
@@ -260,7 +259,9 @@ pub fn parse_runtime_manifest(input: &[u8]) -> Result<RuntimeManifest, ManifestE
         runtime_id: raw.runtime_id,
         revision: raw.revision,
         license: raw.license,
-        backend: raw.backend,
+        backend: raw
+            .backend
+            .ok_or(ManifestError::MissingField { field: "backend" })?,
         artifacts,
         platforms: raw.platforms,
     })

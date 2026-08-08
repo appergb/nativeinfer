@@ -144,6 +144,24 @@ fn rejects_a_runtime_without_platforms_with_a_stable_code_and_message() {
 }
 
 #[test]
+fn rejects_a_runtime_without_backend_with_a_stable_code_variant_and_message() {
+    let mut value = reviewed_runtime_manifest();
+    value
+        .as_object_mut()
+        .expect("fixture is an object")
+        .remove("backend");
+    let bytes = serde_json::to_vec(&value).expect("mutated fixture serializes");
+    let error = parse_runtime_manifest(&bytes).expect_err("runtime needs a backend");
+
+    assert_eq!(error.code(), "manifest.missing_field");
+    assert!(matches!(
+        error,
+        ManifestError::MissingField { field: "backend" }
+    ));
+    assert_eq!(error.to_string(), "required manifest field is missing");
+}
+
+#[test]
 fn accepts_non_empty_opaque_license_values() {
     let mut value = reviewed_model_manifest();
     value["license"] = serde_json::json!("LicenseRef-Model-Community");
