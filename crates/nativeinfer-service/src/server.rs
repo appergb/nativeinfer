@@ -28,6 +28,8 @@ struct LimitedAddress(std::net::SocketAddr);
 struct LimitedListener {
     listener: TcpListener,
     permits: std::sync::Arc<Semaphore>,
+    #[cfg(test)]
+    accepted_count: std::sync::atomic::AtomicUsize,
 }
 
 impl LimitedListener {
@@ -35,7 +37,20 @@ impl LimitedListener {
         Self {
             listener,
             permits: std::sync::Arc::new(Semaphore::new(max_active_connections)),
+            #[cfg(test)]
+            accepted_count: std::sync::atomic::AtomicUsize::new(0),
         }
+    }
+
+    #[cfg(test)]
+    fn accepted_count(&self) -> usize {
+        self.accepted_count
+            .load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    #[cfg(test)]
+    fn available_permits(&self) -> usize {
+        self.permits.available_permits()
     }
 }
 
@@ -103,6 +118,9 @@ impl AddrListener<LimitedStream, LimitedAddress> for LimitedListener {
             .await
             .map_err(|_| std::io::Error::other("connection limiter is unavailable"))?;
         let (stream, address) = self.listener.accept().await?;
+        #[cfg(test)]
+        self.accepted_count
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         Ok((
             LimitedStream {
                 stream,
@@ -134,7 +152,11 @@ where
     tokio::pin!(listening);
     tokio::select! {
         biased;
-        _ = &mut *shutdown => return Ok(StartupGate::Shutdown),
+        shutdown = &mut *shutdown => {
+            return shutdown
+                .map(|()| StartupGate::Shutdown)
+                .map_err(|_| std::io::Error::other("signal task ended before startup"));
+        }
         registration = registration => {
             registration
                 .map_err(|_| std::io::Error::other("signal registration task ended"))??;
@@ -143,7 +165,9 @@ where
 
     tokio::select! {
         biased;
-        _ = &mut *shutdown => Ok(StartupGate::Shutdown),
+        shutdown = &mut *shutdown => shutdown
+            .map(|()| StartupGate::Shutdown)
+            .map_err(|_| std::io::Error::other("signal task ended before startup")),
         address = &mut listening => {
             address
                 .map(|_| StartupGate::Active)
@@ -260,6 +284,84 @@ async fn await_server(
         .map_err(|source| ServiceError::RuntimeFailed { source })
 }
 
+async fn cleanup_started_tasks(
+    handle: &axum_server::Handle<LimitedAddress>,
+    server_task: &mut tokio::task::JoinHandle<std::io::Result<()>>,
+    signal_task: &mut tokio::task::JoinHandle<()>,
+) {
+    handle.shutdown();
+    server_task.abort();
+    signal_task.abort();
+    let _ = server_task.await;
+    let _ = signal_task.await;
+}
+
+async fn serve_started<L, R>(
+    handle: axum_server::Handle<LimitedAddress>,
+    mut server_task: tokio::task::JoinHandle<std::io::Result<()>>,
+    mut signal_task: tokio::task::JoinHandle<()>,
+    registration: oneshot::Receiver<std::io::Result<()>>,
+    mut shutdown: oneshot::Receiver<()>,
+    listening: L,
+    write_ready: R,
+) -> Result<(), ServiceError>
+where
+    L: Future<Output = Option<LimitedAddress>>,
+    R: FnOnce() -> Result<(), ServiceError>,
+{
+    let startup = {
+        let startup = wait_for_startup_gates(registration, listening, &mut shutdown);
+        tokio::pin!(startup);
+        tokio::select! {
+            result = &mut server_task => {
+                signal_task.abort();
+                let _ = signal_task.await;
+                return result
+                    .map_err(|_| runtime_failed())?
+                    .map_err(|source| ServiceError::RuntimeFailed { source });
+            }
+            result = &mut startup => match result {
+                Ok(startup) => startup,
+                Err(source) => {
+                    cleanup_started_tasks(&handle, &mut server_task, &mut signal_task).await;
+                    return Err(ServiceError::RuntimeFailed { source });
+                }
+            },
+        }
+    };
+
+    let startup = match startup {
+        StartupGate::Shutdown => StartupGate::Shutdown,
+        StartupGate::Active => match shutdown.try_recv() {
+            Ok(()) => StartupGate::Shutdown,
+            Err(oneshot::error::TryRecvError::Empty) => StartupGate::Active,
+            Err(oneshot::error::TryRecvError::Closed) => {
+                cleanup_started_tasks(&handle, &mut server_task, &mut signal_task).await;
+                return Err(ServiceError::RuntimeFailed {
+                    source: std::io::Error::other("signal task ended after startup"),
+                });
+            }
+        },
+    };
+    if startup == StartupGate::Shutdown {
+        let result = await_server(&mut server_task).await;
+        signal_task.abort();
+        let _ = signal_task.await;
+        return result;
+    }
+
+    if let Err(error) = write_ready() {
+        cleanup_started_tasks(&handle, &mut server_task, &mut signal_task).await;
+        return Err(error);
+    }
+
+    let result = await_server(&mut server_task).await;
+    signal_task.abort();
+    let _ = signal_task.await;
+
+    result
+}
+
 #[derive(Debug, serde::Serialize)]
 /// The sole normal stdout record emitted by a successful `serve` invocation.
 ///
@@ -298,53 +400,25 @@ pub async fn serve(args: ServeArgs) -> Result<(), ServiceError> {
             .keep_alive(true);
     }
     let handle = axum_server::Handle::new();
-    let (signal_task, registration, mut shutdown) = start_signal_task(handle.clone())
+    let (signal_task, registration, shutdown) = start_signal_task(handle.clone())
         .map_err(|source| ServiceError::RuntimeFailed { source })?;
-    let mut server_task = tokio::spawn(
+    let server_task = tokio::spawn(
         server
             .http1_only()
             .handle(handle.clone())
             .serve(router().into_make_service()),
     );
-    let startup = {
-        let startup = wait_for_startup_gates(registration, handle.listening(), &mut shutdown);
-        tokio::pin!(startup);
-        tokio::select! {
-            result = &mut server_task => {
-                signal_task.abort();
-                let _ = signal_task.await;
-                return result
-                    .map_err(|_| runtime_failed())?
-                    .map_err(|source| ServiceError::RuntimeFailed { source });
-            }
-            result = &mut startup => result.map_err(|source| ServiceError::RuntimeFailed { source })?,
-        }
-    };
-
-    let startup = match (startup, shutdown.try_recv()) {
-        (StartupGate::Active, Ok(())) => StartupGate::Shutdown,
-        (startup, _) => startup,
-    };
-    if startup == StartupGate::Shutdown {
-        let result = await_server(&mut server_task).await;
-        signal_task.abort();
-        let _ = signal_task.await;
-        return result;
-    }
-
-    if let Err(error) = write_readiness(local_addr) {
-        handle.shutdown();
-        let _ = await_server(&mut server_task).await;
-        signal_task.abort();
-        let _ = signal_task.await;
-        return Err(error);
-    }
-
-    let result = await_server(&mut server_task).await;
-    signal_task.abort();
-    let _ = signal_task.await;
-
-    result
+    let listening_handle = handle.clone();
+    serve_started(
+        handle,
+        server_task,
+        signal_task,
+        registration,
+        shutdown,
+        async move { listening_handle.listening().await },
+        || write_readiness(local_addr),
+    )
+    .await
 }
 
 fn write_readiness(local_addr: std::net::SocketAddr) -> Result<(), ServiceError> {
@@ -366,9 +440,23 @@ fn write_readiness(local_addr: std::net::SocketAddr) -> Result<(), ServiceError>
 
 #[cfg(test)]
 mod tests {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    };
     use std::time::Duration;
 
     use super::*;
+
+    struct DropNotifier(Option<oneshot::Sender<()>>);
+
+    impl Drop for DropNotifier {
+        fn drop(&mut self) {
+            if let Some(sender) = self.0.take() {
+                let _ = sender.send(());
+            }
+        }
+    }
 
     #[tokio::test]
     async fn signal_registration_failure_is_not_a_shutdown_signal() {
@@ -421,6 +509,76 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn accepted_connection_limit_holds_exactly_32_streams_before_accepting_the_33rd() {
+        let listener =
+            std::net::TcpListener::bind("127.0.0.1:0").expect("test listener binds on loopback");
+        listener
+            .set_nonblocking(true)
+            .expect("test listener becomes nonblocking");
+        let address = listener.local_addr().expect("test listener has an address");
+        let listener =
+            tokio::net::TcpListener::from_std(listener).expect("test listener converts to Tokio");
+        let listener = LimitedListener::new(listener, MAX_ACTIVE_CONNECTIONS);
+        let mut clients = Vec::with_capacity(MAX_ACTIVE_CONNECTIONS + 1);
+        let mut streams = Vec::with_capacity(MAX_ACTIVE_CONNECTIONS);
+
+        for _ in 0..MAX_ACTIVE_CONNECTIONS {
+            clients.push(
+                tokio::net::TcpStream::connect(address)
+                    .await
+                    .expect("test client connects"),
+            );
+            streams.push(
+                tokio::time::timeout(Duration::from_secs(1), listener.accept_stream())
+                    .await
+                    .expect("each of the first 32 streams is accepted")
+                    .expect("each accepted stream is valid"),
+            );
+        }
+        assert_eq!(
+            listener.accepted_count(),
+            MAX_ACTIVE_CONNECTIONS,
+            "all 32 streams must have reached the application accept loop"
+        );
+        assert_eq!(
+            listener.available_permits(),
+            0,
+            "all 32 accepted streams must retain their permits"
+        );
+
+        clients.push(
+            tokio::net::TcpStream::connect(address)
+                .await
+                .expect("33rd test client connects"),
+        );
+        let thirty_third_accept = listener.accept_stream();
+        tokio::pin!(thirty_third_accept);
+        assert!(
+            tokio::time::timeout(Duration::from_millis(100), &mut thirty_third_accept)
+                .await
+                .is_err(),
+            "the 33rd accept must remain pending while all permits are held"
+        );
+        assert_eq!(
+            listener.accepted_count(),
+            MAX_ACTIVE_CONNECTIONS,
+            "the 33rd TCP stream must not reach accept before a permit is free"
+        );
+
+        drop(streams.pop().expect("one accepted stream is retained"));
+        let _thirty_third_stream =
+            tokio::time::timeout(Duration::from_secs(1), thirty_third_accept)
+                .await
+                .expect("33rd accept completes after a stream releases its permit")
+                .expect("33rd accepted stream is valid");
+        assert_eq!(
+            listener.accepted_count(),
+            MAX_ACTIVE_CONNECTIONS + 1,
+            "the 33rd stream is observed only after capacity returns"
+        );
+    }
+
+    #[tokio::test]
     async fn readiness_gate_waits_for_signal_registration_and_active_listener() {
         let (registration_sender, registration_receiver) = tokio::sync::oneshot::channel();
         let (listener_sender, listener_receiver) = tokio::sync::oneshot::channel();
@@ -464,13 +622,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn readiness_gate_surfaces_signal_registration_failure() {
+    async fn readiness_gate_surfaces_signal_registration_failure_when_shutdown_sender_drops() {
         let (registration_sender, registration_receiver) = tokio::sync::oneshot::channel();
         let (_listener_sender, listener_receiver) = tokio::sync::oneshot::channel();
-        let (_shutdown_sender, mut shutdown_receiver) = tokio::sync::oneshot::channel();
+        let (shutdown_sender, mut shutdown_receiver) = tokio::sync::oneshot::channel();
         registration_sender
             .send(Err(std::io::Error::other("registration failed")))
             .expect("test registration error sends");
+        drop(shutdown_sender);
 
         let error = wait_for_startup_gates(
             registration_receiver,
@@ -484,5 +643,296 @@ mod tests {
         .await
         .expect_err("registration failure must prevent readiness");
         assert_eq!(error.kind(), std::io::ErrorKind::Other);
+    }
+
+    async fn spawn_started_server(
+        listener: std::net::TcpListener,
+    ) -> (
+        std::net::SocketAddr,
+        axum_server::Handle<LimitedAddress>,
+        tokio::task::JoinHandle<std::io::Result<()>>,
+    ) {
+        let address = listener.local_addr().expect("test listener has an address");
+        listener
+            .set_nonblocking(true)
+            .expect("test listener becomes nonblocking");
+        let listener = TcpListener::from_std(listener).expect("test listener converts to Tokio");
+        let server = axum_server::Server::from_listener(LimitedListener::new(
+            listener,
+            MAX_ACTIVE_CONNECTIONS,
+        ));
+        let handle = axum_server::Handle::new();
+        let server_task = tokio::spawn(
+            server
+                .http1_only()
+                .handle(handle.clone())
+                .serve(router().into_make_service()),
+        );
+        tokio::time::timeout(Duration::from_secs(1), handle.listening())
+            .await
+            .expect("server reaches its active listener")
+            .expect("server listener is active");
+        (address, handle, server_task)
+    }
+
+    fn spawn_pending_signal_task(
+        registration_sender: oneshot::Sender<std::io::Result<()>>,
+        shutdown_sender: oneshot::Sender<()>,
+        stopped_sender: oneshot::Sender<()>,
+    ) -> tokio::task::JoinHandle<()> {
+        let notifier = DropNotifier(Some(stopped_sender));
+        tokio::spawn(async move {
+            let _notifier = notifier;
+            registration_sender
+                .send(Ok(()))
+                .expect("test registration completion sends");
+            let _shutdown_sender = shutdown_sender;
+            std::future::pending::<()>().await;
+        })
+    }
+
+    #[tokio::test]
+    async fn registration_error_with_dropped_shutdown_sender_cleans_started_server() {
+        let listener =
+            std::net::TcpListener::bind("127.0.0.1:0").expect("test listener binds on loopback");
+        let (address, handle, server_task) = spawn_started_server(listener).await;
+        let (registration_sender, registration) = oneshot::channel();
+        let (shutdown_sender, shutdown) = oneshot::channel();
+        let signal_task = tokio::spawn(async move {
+            registration_sender
+                .send(Err(std::io::Error::other("registration failed")))
+                .expect("test registration error sends");
+            drop(shutdown_sender);
+        });
+        let readiness_written = Arc::new(AtomicBool::new(false));
+        let readiness_observer = Arc::clone(&readiness_written);
+
+        let result = tokio::time::timeout(
+            Duration::from_secs(1),
+            serve_started(
+                handle,
+                server_task,
+                signal_task,
+                registration,
+                shutdown,
+                std::future::ready(Some(LimitedAddress(address))),
+                move || {
+                    readiness_observer.store(true, Ordering::SeqCst);
+                    Ok(())
+                },
+            ),
+        )
+        .await
+        .expect("registration failure must not hang")
+        .expect_err("registration failure is a runtime failure");
+
+        assert!(matches!(result, ServiceError::RuntimeFailed { .. }));
+        assert!(
+            !readiness_written.load(Ordering::SeqCst),
+            "a failed startup must not emit readiness"
+        );
+        std::net::TcpListener::bind(address)
+            .expect("cleanup releases the started server loopback port immediately");
+    }
+
+    #[tokio::test]
+    async fn missing_listening_notification_cleans_started_server() {
+        let listener =
+            std::net::TcpListener::bind("127.0.0.1:0").expect("test listener binds on loopback");
+        let (address, handle, server_task) = spawn_started_server(listener).await;
+        let (registration_sender, registration) = oneshot::channel();
+        let (shutdown_sender, shutdown) = oneshot::channel();
+        let signal_task = tokio::spawn(async move {
+            registration_sender
+                .send(Ok(()))
+                .expect("test registration completion sends");
+            let _shutdown_sender = shutdown_sender;
+            std::future::pending::<()>().await;
+        });
+
+        let result = tokio::time::timeout(
+            Duration::from_secs(1),
+            serve_started(
+                handle,
+                server_task,
+                signal_task,
+                registration,
+                shutdown,
+                std::future::ready(None),
+                || Ok(()),
+            ),
+        )
+        .await
+        .expect("missing listening notification must not hang")
+        .expect_err("missing listening notification is a runtime failure");
+
+        assert!(matches!(result, ServiceError::RuntimeFailed { .. }));
+        std::net::TcpListener::bind(address)
+            .expect("shared startup cleanup releases the started loopback port immediately");
+    }
+
+    #[tokio::test]
+    async fn early_server_exit_awaits_the_signal_task() {
+        let handle = axum_server::Handle::new();
+        let (registration_sender, registration) = oneshot::channel();
+        let (shutdown_sender, shutdown) = oneshot::channel();
+        let (stopped_sender, stopped) = oneshot::channel();
+        let notifier = DropNotifier(Some(stopped_sender));
+        let signal_task = tokio::spawn(async move {
+            let _notifier = notifier;
+            let _registration_sender = registration_sender;
+            let _shutdown_sender = shutdown_sender;
+            std::future::pending::<()>().await;
+        });
+        let server_task = tokio::spawn(async { Ok(()) });
+
+        tokio::time::timeout(
+            Duration::from_secs(1),
+            serve_started(
+                handle,
+                server_task,
+                signal_task,
+                registration,
+                shutdown,
+                std::future::pending(),
+                || Ok(()),
+            ),
+        )
+        .await
+        .expect("early server exit must not hang")
+        .expect("a clean server exit remains clean");
+        tokio::time::timeout(Duration::from_secs(1), stopped)
+            .await
+            .expect("signal task is awaited after early server exit")
+            .expect("signal task drop is observed");
+    }
+
+    #[tokio::test]
+    async fn pre_ready_shutdown_skips_readiness_and_releases_the_listener() {
+        let listener =
+            std::net::TcpListener::bind("127.0.0.1:0").expect("test listener binds on loopback");
+        let (address, handle, server_task) = spawn_started_server(listener).await;
+        let (registration_sender, registration) = oneshot::channel();
+        let (shutdown_sender, shutdown) = oneshot::channel();
+        let signal_handle = handle.clone();
+        let signal_task = tokio::spawn(async move {
+            registration_sender
+                .send(Ok(()))
+                .expect("test registration completion sends");
+            shutdown_sender
+                .send(())
+                .expect("startup gate retains the shutdown receiver until the signal is sent");
+            signal_handle.graceful_shutdown(Some(POST_SIGNAL_DRAIN_DEADLINE));
+        });
+        let readiness_written = Arc::new(AtomicBool::new(false));
+        let readiness_observer = Arc::clone(&readiness_written);
+
+        tokio::time::timeout(
+            Duration::from_secs(1),
+            serve_started(
+                handle,
+                server_task,
+                signal_task,
+                registration,
+                shutdown,
+                std::future::ready(Some(LimitedAddress(address))),
+                move || {
+                    readiness_observer.store(true, Ordering::SeqCst);
+                    Ok(())
+                },
+            ),
+        )
+        .await
+        .expect("pre-ready shutdown must not hang")
+        .expect("pre-ready shutdown exits the server cleanly");
+
+        assert!(
+            !readiness_written.load(Ordering::SeqCst),
+            "pre-ready shutdown must not emit readiness"
+        );
+        std::net::TcpListener::bind(address)
+            .expect("pre-ready shutdown releases the loopback listener");
+    }
+
+    #[tokio::test]
+    async fn readiness_write_failure_awaits_started_tasks_and_releases_the_listener() {
+        let listener =
+            std::net::TcpListener::bind("127.0.0.1:0").expect("test listener binds on loopback");
+        let (address, handle, server_task) = spawn_started_server(listener).await;
+        let (registration_sender, registration) = oneshot::channel();
+        let (shutdown_sender, shutdown) = oneshot::channel();
+        let (stopped_sender, stopped) = oneshot::channel();
+        let signal_task =
+            spawn_pending_signal_task(registration_sender, shutdown_sender, stopped_sender);
+
+        let error = tokio::time::timeout(
+            Duration::from_secs(1),
+            serve_started(
+                handle,
+                server_task,
+                signal_task,
+                registration,
+                shutdown,
+                std::future::ready(Some(LimitedAddress(address))),
+                || Err(ServiceError::ReadinessWriteFailed),
+            ),
+        )
+        .await
+        .expect("readiness write failure must not hang")
+        .expect_err("readiness write failure returns its stable error");
+
+        assert!(matches!(error, ServiceError::ReadinessWriteFailed));
+        tokio::time::timeout(Duration::from_secs(1), stopped)
+            .await
+            .expect("signal task is awaited after readiness write failure")
+            .expect("signal task drop is observed");
+        std::net::TcpListener::bind(address)
+            .expect("readiness write cleanup releases the loopback listener");
+    }
+
+    #[tokio::test]
+    async fn normal_server_exit_awaits_the_signal_task() {
+        let listener =
+            std::net::TcpListener::bind("127.0.0.1:0").expect("test listener binds on loopback");
+        let (address, handle, server_task) = spawn_started_server(listener).await;
+        let (registration_sender, registration) = oneshot::channel();
+        let (shutdown_sender, shutdown) = oneshot::channel();
+        let (stopped_sender, stopped) = oneshot::channel();
+        let signal_task =
+            spawn_pending_signal_task(registration_sender, shutdown_sender, stopped_sender);
+        let ready_handle = handle.clone();
+        let readiness_written = Arc::new(AtomicBool::new(false));
+        let readiness_observer = Arc::clone(&readiness_written);
+
+        tokio::time::timeout(
+            Duration::from_secs(1),
+            serve_started(
+                handle,
+                server_task,
+                signal_task,
+                registration,
+                shutdown,
+                std::future::ready(Some(LimitedAddress(address))),
+                move || {
+                    readiness_observer.store(true, Ordering::SeqCst);
+                    ready_handle.shutdown();
+                    Ok(())
+                },
+            ),
+        )
+        .await
+        .expect("normal server exit must not hang")
+        .expect("normal server exit remains clean");
+
+        assert!(
+            readiness_written.load(Ordering::SeqCst),
+            "normal exit writes readiness before the server finishes"
+        );
+        tokio::time::timeout(Duration::from_secs(1), stopped)
+            .await
+            .expect("signal task is awaited after normal server exit")
+            .expect("signal task drop is observed");
+        std::net::TcpListener::bind(address)
+            .expect("normal server exit releases the loopback listener");
     }
 }
