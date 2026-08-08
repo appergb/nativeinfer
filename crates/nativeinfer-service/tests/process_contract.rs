@@ -459,6 +459,34 @@ fn serve_closes_an_incomplete_keep_alive_header_without_stopping_the_service() {
     let first_response = read_complete_http_response(&mut keep_alive);
     assert!(first_response.starts_with("HTTP/1.1 200"));
     assert!(first_response.contains("\"status\":\"ready\""));
+    let first_headers = first_response
+        .split("\r\n\r\n")
+        .next()
+        .expect("HTTP response has headers");
+    assert!(
+        !first_headers.lines().any(|line| {
+            line.split_once(':').is_some_and(|(name, value)| {
+                name.eq_ignore_ascii_case("connection")
+                    && value
+                        .split(',')
+                        .any(|directive| directive.trim().eq_ignore_ascii_case("close"))
+            })
+        }),
+        "first health response must not ask the client to close the keep-alive connection"
+    );
+    keep_alive
+        .set_nonblocking(true)
+        .expect("keep-alive probe becomes nonblocking");
+    let mut persistence_probe = [0_u8; 1];
+    match keep_alive.read(&mut persistence_probe) {
+        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {}
+        Ok(0) => panic!("keep-alive connection closed after the first health response"),
+        Ok(_) => panic!("keep-alive probe unexpectedly received response data"),
+        Err(error) => panic!("keep-alive probe failed: {error}"),
+    }
+    keep_alive
+        .set_nonblocking(false)
+        .expect("keep-alive probe restores blocking mode");
 
     keep_alive
         .set_read_timeout(Some(Duration::from_secs(4)))
@@ -482,6 +510,10 @@ fn serve_closes_an_incomplete_keep_alive_header_without_stopping_the_service() {
             panic!("incomplete keep-alive header was not closed before the deadline: {error}")
         }
     }
+    assert!(
+        deadline_started.elapsed() >= Duration::from_millis(500),
+        "keep-alive connection must not close immediately before the header deadline"
+    );
     assert!(
         deadline_started.elapsed() <= Duration::from_secs(3),
         "keep-alive header must close near the two-second normal-operation deadline"
