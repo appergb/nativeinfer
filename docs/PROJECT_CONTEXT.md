@@ -208,7 +208,8 @@ results, unresolved risks, and evidence paths.
 The following must not be silently invented by an Agent:
 
 - project license and contribution terms;
-- formal launch OS/architecture versions and certification hardware;
+- Windows edition and servicing/security-update policy, plus certification hardware,
+  devices, and memory classes;
 - ASR quality, latency, streaming, and real-time-factor thresholds;
 - signing/attestation key ownership and release withdrawal authority;
 - official artifact distribution and mirror policy;
