@@ -15,10 +15,9 @@ The central engineering decision is **integration first**. NativeInfer is the co
 
 The first complete vertical slice is Qwen3-ASR 0.6B and 1.7B. The intended launch paths are MLX/OminiX on Apple Silicon, a current ONNX/Windows path selected after comparing WinML with explicit execution providers, and a continuously tested portable CPU fallback. The end-to-end scope includes discovery, hardware planning, download, verification, atomic installation, load, transcription, cancellation, health reporting, fallback, update, rollback, and removal.
 
-Before taking action, run:
+From the repository root, run:
 
 ```sh
-cd "/Users/lvbaiqing/TRUE 开发/vlm:llm:asr/nativeinfer"
 git status -sb
 git log --oneline --decorate -5
 git remote -v
@@ -32,12 +31,17 @@ The user explicitly permits reasoning, research, and implementation work in Engl
 
 ## 2.1 Current Foundation Execution State
 
-Tasks 1-3 are implemented on branch `feature/nativeinfer-foundation`:
+Tasks 1-4 and the current CI/docs hardening are implemented on branch
+`feature/nativeinfer-foundation`:
 
 - `33adcb7` / `2b8fc0b`: immutable manifest contracts and validation;
 - `adb8d69` / `a5e81fc`: deterministic execution planning and its contract notes;
 - `8abb443`, `794ad0d`, `aae2d00`, and `f0f32cd`: loopback service, bounded drain,
   signal behavior, and bounded HTTP header reads.
+- `4d63ec7`: portable deterministic core contracts; `e1a546d`: readiness gating and
+  the active-stream limit; `0113614` and `bd0c103`: startup-task cleanup and preserved
+  registration errors; `81bb086`: immutable checkout and no persisted credentials in
+  the portable CI definition.
 
 The current Foundation has only `nativeinfer-core` and `nativeinfer-service`. It is a
 backend-neutral local process foundation, not an inference implementation: there is
@@ -87,11 +91,8 @@ The conversation proceeded in these stages:
 7. Local and remote commit hashes were verified to match, and the public repository was verified to use `main` as its default branch.
 8. The user then requested that final summaries always be Chinese and asked for this nearly complete Compact-ready handoff.
 
-The original Chinese source remains untouched outside this Git repository at:
-
-```text
-/Users/lvbaiqing/TRUE 开发/vlm:llm:asr/engine-vision.md
-```
+The original Chinese `engine-vision.md` remains untouched outside this Git repository
+in the parent workspace; its location is environment-specific.
 
 The parent directory also contains its own contributor guide. The parent directory is not a Git repository. Do not accidentally move or commit those parent files into NativeInfer unless the user explicitly asks.
 
@@ -461,10 +462,14 @@ For the initial repository creation:
 
 At the time of this initial-repository verification, no Rust build, test, lint, or
 benchmark was run because the Cargo workspace and implementation did not yet exist.
-That historical result does not describe the current Foundation: Tasks 1-4 have local
-locked Cargo verification recorded in the Task 4 Module Implementation Report. The
-current evidence remains local macOS/arm64 only; do not claim a GitHub three-OS green
-result, cross-platform verification, release readiness, or external validation.
+That historical result does not describe the current Foundation. The current local
+evidence is summarized in Section 2.1: locked Cargo verification using the external
+target directory reports 16 core contracts, 15 service library tests, 12 real-process
+contract tests, and 43 workspace tests, with an integrated review package PASS for the
+listed Foundation fixes. Ignored local developer reports are working evidence, not
+durable repository artifacts. The current evidence remains local macOS/arm64 only; do
+not claim a GitHub three-OS green result, cross-platform verification, release
+readiness, or external validation.
 
 ## 17. Current Repository Files
 
@@ -483,7 +488,7 @@ If only one section survives the next compression, preserve this:
 
 - Build **NativeInfer**, a Rust control plane for local multimodal inference; do not build new inference kernels.
 - OpenLess is the first client and launches NativeInfer as a standalone service; the CLI/API remain client-independent, while a public embeddable Rust SDK is deferred.
-- The repository is public at `https://github.com/appergb/nativeinfer`; the local path is `/Users/lvbaiqing/TRUE 开发/vlm:llm:asr/nativeinfer`.
+- The repository is public at `https://github.com/appergb/nativeinfer`; run Git commands from the repository root.
 - The original Chinese source is preserved one directory above and is not part of the Git repository.
 - The first vertical slice is Qwen3-ASR 0.6B/1.7B with Apple Silicon MLX/OminiX, a Windows path selected after WinML/ONNX comparison, and a real CPU fallback.
 - Core components are API facade, registry/resolver, hardware-memory planner, package manager, runtime supervisor, and thin backend adapters.
