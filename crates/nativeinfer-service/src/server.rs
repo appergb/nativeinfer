@@ -1,3 +1,4 @@
+use std::future::IntoFuture as _;
 use std::io::Write as _;
 
 use crate::ServiceError;
@@ -26,11 +27,43 @@ pub async fn serve(args: ServeArgs) -> Result<(), ServiceError> {
         .local_addr()
         .map_err(|source| ServiceError::BindFailed { source })?;
     write_readiness(local_addr)?;
-    let server = axum::serve(listener, router()).with_graceful_shutdown(shutdown_signal());
-    match tokio::time::timeout(POST_SIGNAL_DRAIN_DEADLINE, server).await {
-        Ok(result) => result.map_err(|source| ServiceError::RuntimeFailed { source }),
-        Err(_) => Ok(()),
+    let (shutdown_sender, shutdown_receiver) = tokio::sync::watch::channel(false);
+    let signal_task = tokio::spawn(async move {
+        shutdown_signal().await;
+        let _ = shutdown_sender.send(true);
+    });
+    let mut server_shutdown = shutdown_receiver.clone();
+    let server = axum::serve(listener, router())
+        .with_graceful_shutdown(async move {
+            wait_for_shutdown(&mut server_shutdown).await;
+        })
+        .into_future();
+    tokio::pin!(server);
+    let mut drain_shutdown = shutdown_receiver;
+
+    let outcome = tokio::select! {
+        result = &mut server => ServerOutcome::Completed(result),
+        _ = wait_for_shutdown(&mut drain_shutdown) => {
+            match tokio::time::timeout(POST_SIGNAL_DRAIN_DEADLINE, &mut server).await {
+                Ok(result) => ServerOutcome::Completed(result),
+                Err(_) => ServerOutcome::DrainTimedOut,
+            }
+        }
+    };
+    signal_task.abort();
+    let _ = signal_task.await;
+
+    match outcome {
+        ServerOutcome::Completed(result) => {
+            result.map_err(|source| ServiceError::RuntimeFailed { source })
+        }
+        ServerOutcome::DrainTimedOut => Ok(()),
     }
+}
+
+enum ServerOutcome {
+    Completed(std::io::Result<()>),
+    DrainTimedOut,
 }
 
 fn write_readiness(local_addr: std::net::SocketAddr) -> Result<(), ServiceError> {
@@ -75,6 +108,17 @@ async fn shutdown_signal() {
 async fn wait_for_signal_result<T>(signal: impl std::future::Future<Output = std::io::Result<T>>) {
     if signal.await.is_err() {
         std::future::pending::<()>().await;
+    }
+}
+
+async fn wait_for_shutdown(receiver: &mut tokio::sync::watch::Receiver<bool>) {
+    loop {
+        if *receiver.borrow_and_update() {
+            return;
+        }
+        if receiver.changed().await.is_err() {
+            std::future::pending::<()>().await;
+        }
     }
 }
 
