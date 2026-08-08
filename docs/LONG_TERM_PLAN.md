@@ -10,8 +10,10 @@
 - **Module scope:** ADR process, standalone service boundary, license/contribution
   gate, support tiers, API evolution rules, threat model, external-validation policy.
 - **Dependencies:** explicit project-owner decisions and the existing planning corpus.
-- **Implementation:** accept ADR 0001; mark local crates non-publishable until the
-  license is selected; define Agent reports and evidence gates.
+- **Implementation:** accept ADR 0001 and [ADR 0006](adr/0006-license-contribution-policy.md);
+  keep local crates non-publishable until the selected policy's factual rights
+  confirmation and tracked-policy activation prerequisites are met; define Agent
+  reports and evidence gates.
 - **API changes:** establish CLI + loopback HTTP + readiness as the first public
   boundary; defer a public embeddable Rust API and all remote listeners.
 - **Data changes:** define versioned readiness and health payloads; define required
@@ -19,7 +21,8 @@
 - **Tests:** planning coverage review, negative security review of loopback/listener
   assumptions, and traceability from every unresolved decision to a gate.
 - **Acceptance:** Main and independent planning Validator PASS; no release or external
-  contribution occurs before licensing and trust ownership are resolved.
+  implementation contribution occurs before the selected policy is activated and
+  trust ownership is resolved.
 
 ## Phase 1: Executable Portable Foundation
 

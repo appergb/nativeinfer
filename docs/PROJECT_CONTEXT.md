@@ -81,10 +81,13 @@ See [ADR 0001](adr/0001-standalone-service-boundary.md).
   bundle, benchmark, quality fixture, hardware matrix, OpenLess integration, or
   external DeepSeek V4 Flash 0731 validation.
 - No backend choice has passed a NativeInfer-owned reproducible spike.
-- No project license has been selected. Local implementation may proceed with
-  crates marked `publish = false`, but implementation contributions, binary
-  distribution, and an open-source release remain gated on the owner's license and
-  contribution-policy decision.
+- [ADR 0006](adr/0006-license-contribution-policy.md) selects Apache-2.0 with DCO
+  1.1, inbound = outbound, and no CLA for a future activation, but no grant exists
+  yet: the root has no `LICENSE`, `DCO.md`, `CONTRIBUTING.md`, or `NOTICE`. Until the
+  actual rights holder or an authorized subject records the factual authorization
+  basis, external implementation contributions must not be accepted or merged and
+  crates remain `publish = false`. This does not authorize binary, runtime, model, or
+  conversion-artifact distribution.
 - The owner-approved initial support tier and planning minimum OS baseline are
   recorded in [ADR 0002](adr/0002-launch-support-tiers.md) and
   [ADR 0003](adr/0003-initial-minimum-os-baseline.md). The baseline is not verified
@@ -234,7 +237,8 @@ records them explicitly.
 
 The following must not be silently invented by an Agent:
 
-- project license and contribution terms;
+- factual rights-holder or authorization evidence needed to activate the selected
+  Apache-2.0/DCO 1.1/no-CLA policy in [ADR 0006](adr/0006-license-contribution-policy.md);
 - Windows edition and servicing/security-update policy, plus exact certification
   devices, memory classes, drivers, declaration records, and thresholds;
 - ASR quality, latency, streaming, and real-time-factor thresholds;

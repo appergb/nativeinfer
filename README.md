@@ -60,6 +60,7 @@ Local AI is fragmented by model format, modality, operating system, and accelera
 - [Vision and Product Goals](docs/VISION.md)
 - [Initial Architecture](docs/ARCHITECTURE.md)
 - [Accepted Architecture Decisions](docs/adr/)
+- [License and Contribution Policy](docs/adr/0006-license-contribution-policy.md)
 - [Initial Launch Support Tiers](docs/adr/0002-launch-support-tiers.md)
 - [Research Background](docs/RESEARCH.md)
 - [Delivery Roadmap](docs/ROADMAP.md)
@@ -78,4 +79,10 @@ Local AI is fragmented by model format, modality, operating system, and accelera
 
 The first end-to-end release targets Qwen3-ASR 0.6B and 1.7B: MLX on Apple Silicon, ONNX Runtime or WinML on Windows, a portable CPU fallback, model download and verification, memory-aware selection, and an OpenAI-compatible transcription endpoint.
 
-No project license has been selected yet. Add one before accepting or distributing implementation contributions.
+Apache-2.0 with DCO 1.1, inbound = outbound, and no CLA is selected in
+[ADR 0006](docs/adr/0006-license-contribution-policy.md), but it is not activated:
+the root has no `LICENSE`, `DCO.md`, `CONTRIBUTING.md`, or `NOTICE`, and no source
+license grant exists yet. Until the actual rights holder or an authorized subject
+records the factual authorization basis and activates that policy, do not accept or
+merge external implementation contributions. Model weights, runtimes, and converted
+artifacts remain subject to independent review.

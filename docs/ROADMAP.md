@@ -8,9 +8,10 @@ Deliver the minimal Cargo workspace, CI matrix, formatting and lint policy, depe
 
 **Status: in progress, not complete.** The portable Foundation and locked three-OS CI
 definition are locally implemented, but the Linux/macOS/Windows matrix has not yet
-been observed green. License and contribution terms, a dependency/license inventory,
-and a threat model remain owner work; this roadmap must not treat local macOS/arm64
-verification as cross-platform or release evidence.
+been observed green. The selected Apache-2.0/DCO 1.1/no-CLA policy remains inactive
+pending factual rights confirmation; a dependency/license inventory and a threat model
+remain owner work. This roadmap must not treat local macOS/arm64 verification as
+cross-platform or release evidence.
 
 Exit criteria:
 
@@ -18,7 +19,8 @@ Exit criteria:
 - a fixture manifest can be parsed, validated, and rejected on bad hashes or incompatible platforms;
 - API and backend contracts have executable conformance tests;
 - the binary starts on loopback, emits parseable readiness, answers health, and rejects non-loopback binding;
-- the project license and contribution terms are decided.
+- the selected policy in [ADR 0006](adr/0006-license-contribution-policy.md) has its
+  rights-confirmation and operational activation prerequisites independently met.
 
 Until every criterion is evidenced, including an observed green three-OS CI matrix,
 Milestone 0 remains incomplete. No later milestone is complete.

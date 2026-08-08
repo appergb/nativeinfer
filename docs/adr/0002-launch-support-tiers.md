@@ -52,7 +52,9 @@ and does not establish hardware certification, current support, or release readi
   acceptance thresholds.
 - Backend selection, including the Windows WinML-versus-ONNX Runtime decision.
 - Remote CI results.
-- Project license, contribution terms, and model/runtime redistribution approval.
+- Activation of the selected Apache-2.0/DCO 1.1/no-CLA policy in
+  [ADR 0006](0006-license-contribution-policy.md), plus model/runtime redistribution
+  approval.
 - Artifact distribution, signing/attestation ownership, and release withdrawal
   authority.
 - ASR quality, latency, streaming, and real-time-factor thresholds.

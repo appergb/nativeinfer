@@ -9,7 +9,11 @@
 
 ## 1. Resume Here
 
-NativeInfer is the selected name for a planned open-source, cross-platform Rust runtime that gives applications one local interface for ASR, LLM, VLM, TTS, OCR, and future model families. OpenLess is its first client, but the engine must remain independently useful and must not contain OpenLess UI assumptions.
+NativeInfer is the selected name for a planned cross-platform Rust runtime and source
+project that gives applications one local interface for ASR, LLM, VLM, TTS, OCR, and
+future model families. OpenLess is its first client, but the engine must remain
+independently useful and must not contain OpenLess UI assumptions. Public visibility
+does not currently grant reuse rights; see [ADR 0006](adr/0006-license-contribution-policy.md).
 
 The central engineering decision is **integration first**. NativeInfer is the control, packaging, lifecycle, and compatibility layer around mature projects such as MLX, OminiX-MLX, ONNX Runtime, sherpa-onnx, and llama.cpp. It must not reimplement their tensor kernels, model forward passes, quantization, tokenizers, or weight parsers under new names.
 
@@ -50,7 +54,8 @@ Tasks 1-4 and the current CI/docs hardening are implemented on branch
 The current Foundation has only `nativeinfer-core` and `nativeinfer-service`. It is a
 backend-neutral local process foundation, not an inference implementation: there is
 no backend, transcription endpoint, public Rust SDK, quality fixture, hardware matrix,
-OpenLess integration, release license, or external DeepSeek V4 Flash 0731 validation.
+OpenLess integration, an activated source license, or external DeepSeek V4 Flash 0731
+validation.
 Core planner selection has a total deterministic ordering, and the manifest package
 contract requires portable filenames.
 
@@ -365,7 +370,11 @@ dependency and failure boundaries.
 
 ### Milestone 0: foundation and contracts
 
-Choose the project license and contribution terms. Establish the Cargo workspace, CI matrix, formatting/lint rules, threat model, dependency/license inventory, manifest schemas, backend trait prototype, error taxonomy, versioned local protocol, and executable conformance fixtures.
+Complete the selected policy's rights-confirmation and activation prerequisites in
+[ADR 0006](adr/0006-license-contribution-policy.md). Establish the Cargo workspace,
+CI matrix, formatting/lint rules, threat model, dependency/license inventory, manifest
+schemas, backend trait prototype, error taxonomy, versioned local protocol, and
+executable conformance fixtures.
 
 ### Milestone 1: disposable backend spikes
 
@@ -405,13 +414,21 @@ Expand only after ASR validates the contracts: LLM generation/embeddings, VLM, T
 - Public inference routes should be OpenAI-compatible when semantics match; NativeInfer-specific lifecycle routes are separate.
 - Downloads and updates must verify immutable artifacts and activate atomically.
 - Existing OpenLess backends remain transition/comparison paths until the new ASR slice passes.
+- [ADR 0006](adr/0006-license-contribution-policy.md) selects Apache-2.0 with complete,
+  unmodified DCO 1.1, inbound = outbound, and no CLA, but activation is pending factual
+  rights confirmation; it is not a current license grant.
 - Planning documents and source comments can be English; final user summaries must be Chinese.
 
 ## 14. Decisions Not Yet Made
 
 Do not silently choose these in a future implementation:
 
-1. **Project license.** The repository is public but has no license, so it is not yet legally open-source for reuse. Apache-2.0 may fit many dependencies, but the user must approve the legal choice.
+1. **Policy activation and rights confirmation.** [ADR 0006](adr/0006-license-contribution-policy.md)
+   selects Apache-2.0/DCO 1.1/no CLA, but the root still has no `LICENSE`, `DCO.md`,
+   `CONTRIBUTING.md`, or `NOTICE`; no source license grant exists. The actual rights
+   holder or an authorized subject must record the factual authorization basis before
+   those policy files can be activated. Do not accept or merge external implementation
+   contributions before then.
 2. **Repository ownership.** It currently lives under the personal account `appergb`; no organization destination has been selected.
 3. **Formal trademark clearance.** Only a practical collision screen was performed.
 4. **Launch certification scope.** The owner-approved target tier and planning minimum OS
@@ -456,9 +473,9 @@ The historical portable-core acceptance has been satisfied locally: the workspac
 manifest validation, deterministic planner, and Foundation process contracts now exist.
 They are not current implementation work. The evidence-based next sequence is:
 
-1. Settle the owner decisions for license, contribution policy, governance, and release
-   authority. Keep local crates marked `publish = false` and do not distribute or accept
-   implementation contributions under an unselected license.
+1. Obtain factual rights-holder or authorization evidence needed to activate the selected
+   Apache-2.0/DCO 1.1/no-CLA policy. Keep local crates marked `publish = false`; do not
+   distribute or accept/merge external implementation contributions before activation.
 2. Push for review and observe the locked Linux/macOS/Windows CI matrix. Fix actual
    cross-platform failures if they occur; Milestone 0 remains incomplete until a green
    matrix is observed.
@@ -544,6 +561,9 @@ or external validation.
 - `docs/ARCHITECTURE.md`: initial component model, APIs, manifests, packaging, backend strategy, security, and open architecture questions.
 - `docs/RESEARCH.md`: dated web research, primary sources, ecosystem corrections, upstream integration table, and naming result.
 - `docs/ROADMAP.md`: milestone sequence, acceptance evidence, risk table, and definition of model support.
+- `docs/adr/0006-license-contribution-policy.md`: selected future Apache-2.0/DCO 1.1/no-CLA
+  policy and its rights-confirmation, non-grant, contribution, publishing, notice, and
+  artifact-review boundaries.
 - `.gitignore`: excludes Rust output, local secrets/logs, downloaded models/runtimes, common model formats, and editor state.
 
 ## 18. Compact-Core Summary
@@ -561,7 +581,13 @@ If only one section survives the next compression, preserve this:
 - Current research corrects the original draft: the OminiX snapshot has no `ominix-api` source/member, so API reuse is unverified; MLX now advertises Linux CPU/CUDA packages; DirectML is in sustained engineering and WinML must be evaluated.
 - llama.cpp's observed `libmtmd` boundary is heavy development with expected breaking changes; sherpa Qwen3-ASR is an offline path whose VAD example simulates streaming by repeated offline recognition.
 - Never treat upstream performance numbers as verified NativeInfer results.
-- The repository has no license yet. Do not choose one silently; public visibility alone does not make reuse legally open-source.
+- Apache-2.0/DCO 1.1/no CLA is selected by ADR 0006 but not activated. The root has no
+  policy files and no source license grant: public visibility alone does not make reuse
+  legally open-source, and external implementation contributions must not be accepted
+  or merged pending factual rights confirmation.
 - Other open decisions include repository ownership, Windows runtime, process isolation, streaming, memory coefficients, signing, distribution, API schema, telemetry, dependency pins, and redistribution rights.
-- Next: settle governance, license, and contribution decisions; push and observe the locked Linux/macOS/Windows CI matrix, keeping Milestone 0 incomplete until it is green; then run isolated Qwen3-ASR backend spikes before a production package manager or ASR vertical slice.
+- Next: obtain the factual rights confirmation required to activate the selected policy;
+  push and observe the locked Linux/macOS/Windows CI matrix, keeping Milestone 0
+  incomplete until it is green; then run isolated Qwen3-ASR backend spikes before a
+  production package manager or ASR vertical slice.
 - The user permits English reasoning and repository docs but requires every final summary in Chinese.
