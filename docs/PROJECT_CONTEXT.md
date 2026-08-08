@@ -46,9 +46,23 @@ See [ADR 0001](adr/0001-standalone-service-boundary.md).
 
 ## Current State
 
-- The repository contains planning and research documents only at this baseline.
-- There is no Cargo workspace, production code, test suite, benchmark, runtime
-  bundle, model manifest, or released API.
+- Phase 1 Foundation is locally implemented and locally verified: the Cargo workspace
+  contains `nativeinfer-core` and `nativeinfer-service`, immutable manifest contracts,
+  deterministic plan selection, a loopback-only CLI process, versioned readiness, and
+  the HTTP/1-only `GET /nativeinfer/v1/health` route.
+- `axum-server 0.8.0` and `hyper-util 0.1.20` are the Task 3 security-reverification
+  connection-lifecycle adapters. The listener has a two-second header/idle deadline
+  and a two-second post-signal graceful-drain deadline. Ten real-process tests cover
+  the current launcher contract, including the keep-alive header deadline.
+- This is local macOS/arm64 evidence only. The locked three-OS CI definition exists,
+  but no Linux, macOS, and Windows matrix run has been observed green; Phase 1 and no
+  roadmap milestone are therefore not complete or cross-platform verified.
+- Local Cargo verification uses external `/tmp/nativeinfer-task4-*` target directories
+  because the parent workspace path contains `:`, which can break Cargo runtime-loader
+  lookup when artifacts are placed below this repository.
+- There is no inference backend, transcription endpoint, public Rust SDK, runtime
+  bundle, benchmark, quality fixture, hardware matrix, OpenLess integration, or
+  external DeepSeek V4 Flash 0731 validation.
 - No backend choice has passed a NativeInfer-owned reproducible spike.
 - No project license has been selected. Local implementation may proceed with
   crates marked `publish = false`, but implementation contributions, binary
@@ -96,12 +110,13 @@ Dependency rules:
 The first contract-bearing executable is `nativeinfer`:
 
 - `nativeinfer serve --bind <loopback-address> --data-dir <path>` starts the service;
-- `nativeinfer doctor --format json` will expose local diagnostic facts without
+- `nativeinfer doctor --format json` exposes local diagnostic facts without
   modifying system state;
-- readiness is emitted as one JSON line to stdout, while logs go to stderr;
-- `GET /nativeinfer/v1/health` is the initial management route;
-- `GET /v1/models` and `POST /v1/audio/transcriptions` enter the supported surface
-  with the ASR vertical slice, not as empty success stubs.
+- successful `serve` readiness is one JSON line to stdout, while service logs and
+  errors go to stderr;
+- `GET /nativeinfer/v1/health` is the sole current HTTP route and is HTTP/1-only;
+- `GET /v1/models` and `POST /v1/audio/transcriptions` remain absent until the ASR
+  vertical slice, rather than becoming empty success stubs.
 
 Native management routes will remain under `/nativeinfer/v1/`. OpenAI-compatible
 routes are used only where their semantics match. Error codes, fallback decisions,
@@ -184,4 +199,3 @@ The following must not be silently invented by an Agent:
 Previously exposed external-validator credentials must be rotated by their owner
 before any external validation run. No credential value or local secret archive may
 enter a report, commit, prompt bundle, or validation snapshot.
-

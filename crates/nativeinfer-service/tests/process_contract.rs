@@ -120,6 +120,38 @@ fn assert_redacted_failure(output: Output, code: &str, message: &str, forbidden:
     }
 }
 
+fn read_complete_http_response(stream: &mut std::net::TcpStream) -> String {
+    let mut response = Vec::new();
+    while !response.ends_with(b"\r\n\r\n") {
+        let mut byte = [0_u8; 1];
+        stream
+            .read_exact(&mut byte)
+            .expect("HTTP response header reads");
+        response.push(byte[0]);
+    }
+
+    let headers = std::str::from_utf8(&response).expect("HTTP response headers are UTF-8");
+    let content_length = headers
+        .lines()
+        .find_map(|line| {
+            let (name, value) = line.split_once(':')?;
+            name.eq_ignore_ascii_case("content-length").then(|| {
+                value
+                    .trim()
+                    .parse::<usize>()
+                    .expect("content length is numeric")
+            })
+        })
+        .expect("health response has a content length");
+    let body_start = response.len();
+    response.resize(body_start + content_length, 0);
+    stream
+        .read_exact(&mut response[body_start..])
+        .expect("HTTP response body reads");
+
+    String::from_utf8(response).expect("HTTP response is UTF-8")
+}
+
 #[test]
 fn serve_emits_one_readiness_line_and_answers_health() {
     let data_dir = TempDir::new().expect("temporary directory exists");
@@ -364,6 +396,103 @@ fn serve_closes_an_incomplete_http_header_without_stopping_the_service() {
             .expect("child status is available")
             .is_none(),
         "header deadline must not stop the service"
+    );
+
+    let mut health = std::net::TcpStream::connect(address).expect("health listener is reachable");
+    health
+        .set_read_timeout(Some(TIMEOUT))
+        .expect("health read timeout is configured");
+    health
+        .write_all(
+            b"GET /nativeinfer/v1/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+        )
+        .expect("health request writes");
+    let mut response = String::new();
+    health
+        .read_to_string(&mut response)
+        .expect("health response reads");
+    assert!(response.starts_with("HTTP/1.1 200"));
+
+    guard.terminate_and_wait();
+    let stdout = complete_stdout
+        .recv_timeout(TIMEOUT)
+        .expect("stdout drains after termination");
+    assert_eq!(stdout.lines().count(), 1);
+    let mut stderr_text = String::new();
+    BufReader::new(stderr)
+        .read_to_string(&mut stderr_text)
+        .expect("stderr drains");
+    assert!(stderr_text.is_empty());
+}
+
+#[test]
+fn serve_closes_an_incomplete_keep_alive_header_without_stopping_the_service() {
+    let data_dir = TempDir::new().expect("temporary directory exists");
+    let data_dir_text = data_dir.path().to_str().expect("temporary path is UTF-8");
+    let mut guard = ChildGuard::spawn(&[
+        "serve",
+        "--bind",
+        "127.0.0.1:0",
+        "--data-dir",
+        data_dir_text,
+    ]);
+    let stdout = guard.child_mut().stdout.take().expect("stdout is piped");
+    let stderr = guard.child_mut().stderr.take().expect("stderr is piped");
+    let (first_line, complete_stdout) = read_stdout(stdout);
+    let ready_line = first_line
+        .recv_timeout(TIMEOUT)
+        .expect("readiness arrives promptly");
+    let ready: serde_json::Value =
+        serde_json::from_str(&ready_line).expect("readiness line is JSON");
+    let address = ready["base_url"]
+        .as_str()
+        .expect("base URL is text")
+        .trim_start_matches("http://");
+
+    let mut keep_alive = std::net::TcpStream::connect(address).expect("listener is reachable");
+    keep_alive
+        .set_read_timeout(Some(TIMEOUT))
+        .expect("health read timeout is configured");
+    keep_alive
+        .write_all(b"GET /nativeinfer/v1/health HTTP/1.1\r\nHost: localhost\r\n\r\n")
+        .expect("first health request writes");
+    let first_response = read_complete_http_response(&mut keep_alive);
+    assert!(first_response.starts_with("HTTP/1.1 200"));
+    assert!(first_response.contains("\"status\":\"ready\""));
+
+    keep_alive
+        .set_read_timeout(Some(Duration::from_secs(4)))
+        .expect("header read timeout is configured");
+    let deadline_started = Instant::now();
+    keep_alive
+        .write_all(b"GET /nativeinfer/v1/health HTTP/1.1\r\nHost: localhost\r\n")
+        .expect("incomplete keep-alive header writes");
+    let mut byte = [0_u8; 1];
+    match keep_alive.read(&mut byte) {
+        Ok(0) => {}
+        Ok(_) => panic!("incomplete keep-alive header unexpectedly received a response"),
+        Err(error)
+            if matches!(
+                error.kind(),
+                std::io::ErrorKind::ConnectionAborted
+                    | std::io::ErrorKind::ConnectionReset
+                    | std::io::ErrorKind::UnexpectedEof
+            ) => {}
+        Err(error) => {
+            panic!("incomplete keep-alive header was not closed before the deadline: {error}")
+        }
+    }
+    assert!(
+        deadline_started.elapsed() <= Duration::from_secs(3),
+        "keep-alive header must close near the two-second normal-operation deadline"
+    );
+    assert!(
+        guard
+            .child_mut()
+            .try_wait()
+            .expect("child status is available")
+            .is_none(),
+        "keep-alive header deadline must not stop the service"
     );
 
     let mut health = std::net::TcpStream::connect(address).expect("health listener is reachable");

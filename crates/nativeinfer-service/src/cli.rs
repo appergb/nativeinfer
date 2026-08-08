@@ -7,18 +7,28 @@ use crate::ServiceError;
 
 #[derive(Parser, Debug)]
 #[command(name = "nativeinfer", version, about = "Local inference control plane")]
+/// Launcher-facing command-line contract for the `nativeinfer` process.
+///
+/// `serve` is loopback-only and emits exactly one readiness record to stdout when
+/// startup succeeds. Normal service logs and all service errors use stderr; a
+/// launcher must treat the versioned readiness record as the only normal `serve`
+/// stdout protocol. `doctor` is a separate, read-only diagnostic command whose
+/// requested JSON report is its stdout contract. These are process-wire contracts,
+/// not a commitment to a stable embeddable Rust SDK.
 pub struct Cli {
     #[command(subcommand)]
     pub command: Command,
 }
 
 #[derive(Subcommand, Debug)]
+/// Commands exposed by the launcher-facing process contract.
 pub enum Command {
     Serve(ServeArgs),
     Doctor(DoctorArgs),
 }
 
 #[derive(Args, Clone, Debug)]
+/// Arguments for the loopback-only long-running service mode.
 pub struct ServeArgs {
     #[arg(long, default_value = "127.0.0.1:0")]
     pub bind: SocketAddr,
@@ -27,12 +37,14 @@ pub struct ServeArgs {
 }
 
 #[derive(Args, Clone, Debug)]
+/// Arguments for the read-only diagnostic command.
 pub struct DoctorArgs {
     #[arg(long, value_enum, default_value_t = OutputFormat::Json)]
     pub format: OutputFormat,
 }
 
 #[derive(ValueEnum, Clone, Copy, Debug, Eq, PartialEq)]
+/// Output formats currently supported by [`DoctorArgs`].
 pub enum OutputFormat {
     Json,
 }

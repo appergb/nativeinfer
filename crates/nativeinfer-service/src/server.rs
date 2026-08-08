@@ -10,6 +10,12 @@ const POST_SIGNAL_DRAIN_DEADLINE: std::time::Duration = std::time::Duration::fro
 const HEADER_READ_DEADLINE: std::time::Duration = std::time::Duration::from_secs(2);
 
 #[derive(Debug, serde::Serialize)]
+/// The sole normal stdout record emitted by a successful `serve` invocation.
+///
+/// This versioned readiness event describes a loopback base URL. Launchers must use
+/// it as the process readiness protocol and must consume logs and errors from
+/// stderr instead. Its serialized form is the stable boundary; this Rust type does
+/// not promise a stable embeddable SDK API.
 pub struct ReadinessEvent {
     pub event: &'static str,
     pub protocol_version: &'static str,

@@ -4,11 +4,18 @@ pub const REQUEST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
+/// Health states in the versioned, loopback-only launcher protocol.
 pub enum HealthStatus {
     Ready,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+/// JSON returned by the stable Foundation health route.
+///
+/// The route is available only from the loopback-only service listener. Its
+/// `api_version` distinguishes future wire changes; callers should ignore unknown
+/// response fields. This serialization is a process contract, not a public Rust SDK
+/// commitment.
 pub struct HealthResponse {
     pub api_version: String,
     pub service_version: String,
@@ -23,6 +30,10 @@ async fn health() -> axum::Json<HealthResponse> {
     })
 }
 
+/// Builds the HTTP/1 service router for the loopback listener.
+///
+/// Foundation exposes only the versioned health route. Runtime logs and process
+/// errors do not use this response surface and remain on stderr.
 pub fn router() -> axum::Router {
     use axum::{BoxError, error_handling::HandleErrorLayer, http::StatusCode};
     use tower::timeout::TimeoutLayer;

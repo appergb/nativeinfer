@@ -6,6 +6,12 @@ The roadmap is milestone-driven. Dates should be added only after the initial ba
 
 Deliver the minimal Cargo workspace, CI matrix, formatting and lint policy, dependency and license inventory, threat model, model-manifest schema, execution-plan contracts, error taxonomy, standalone CLI process, readiness handshake, health route, and versioned local protocol.
 
+**Status: in progress, not complete.** The portable Foundation and locked three-OS CI
+definition are locally implemented, but the Linux/macOS/Windows matrix has not yet
+been observed green. License and contribution terms, a dependency/license inventory,
+and a threat model remain owner work; this roadmap must not treat local macOS/arm64
+verification as cross-platform or release evidence.
+
 Exit criteria:
 
 - macOS, Windows, and Linux CI build the portable control-plane crates;
@@ -13,6 +19,9 @@ Exit criteria:
 - API and backend contracts have executable conformance tests;
 - the binary starts on loopback, emits parseable readiness, answers health, and rejects non-loopback binding;
 - the project license and contribution terms are decided.
+
+Until every criterion is evidenced, including an observed green three-OS CI matrix,
+Milestone 0 remains incomplete. No later milestone is complete.
 
 ## Milestone 1: Backend Spikes
 

@@ -27,6 +27,38 @@ Then read this file, `AGENTS.md`, `docs/VISION.md`, `docs/ARCHITECTURE.md`, `doc
 
 The user explicitly permits reasoning, research, and implementation work in English or whichever language produces the strongest result. **All final summaries must be in Chinese.** Commentary should also normally be Chinese so the work remains easy to follow. Repository planning documents are currently English by design.
 
+## 2.1 Current Foundation Execution State
+
+Tasks 1-3 are implemented on branch `feature/nativeinfer-foundation`:
+
+- `33adcb7` / `2b8fc0b`: immutable manifest contracts and validation;
+- `adb8d69` / `a5e81fc`: deterministic execution planning and its contract notes;
+- `8abb443`, `794ad0d`, `aae2d00`, and `f0f32cd`: loopback service, bounded drain,
+  signal behavior, and bounded HTTP header reads.
+
+The current Foundation has only `nativeinfer-core` and `nativeinfer-service`. It is a
+backend-neutral local process foundation, not an inference implementation: there is
+no backend, transcription endpoint, public Rust SDK, quality fixture, hardware matrix,
+OpenLess integration, release license, or external DeepSeek V4 Flash 0731 validation.
+
+The launcher contract is loopback-only. Successful `serve` emits one versioned
+readiness JSON record as its only normal stdout record; normal service logs and errors
+use stderr. Its HTTP/1-only listener has only the versioned health route, with a
+two-second header/idle deadline and a two-second post-signal drain deadline.
+`axum-server 0.8.0` and `hyper-util 0.1.20` were adopted during Task 3 security
+reverification as maintained connection-lifecycle adapters. The service now has ten
+real-process contract tests, including a same-connection keep-alive incomplete-header
+deadline regression.
+
+All Foundation evidence remains local macOS/arm64 evidence. The locked Linux/macOS/
+Windows GitHub Actions gate is defined but no remote matrix result has been observed;
+do not mark the roadmap or Foundation cross-platform verified or complete. Local Cargo
+commands must use an external `/tmp/nativeinfer-task4-*` `CARGO_TARGET_DIR`, because
+the parent workspace path contains `:` and can break Cargo runtime-loader lookup when
+artifacts live under the repository path. Task 4's exact local commands and results
+are recorded in its Module Implementation Report; independent Validator and Rust
+Reviewer outcomes are Coordinator-owned and pending after the Task 4 commit.
+
 ## 3. How This Repository Was Created
 
 The conversation proceeded in these stages:

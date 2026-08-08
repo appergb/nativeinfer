@@ -10,6 +10,11 @@ pub use cli::Cli;
 use cli::Command;
 
 #[derive(Debug, thiserror::Error)]
+/// Stable, redacted process-failure categories for the launcher contract.
+///
+/// The public code and message intentionally exclude runtime sources, paths,
+/// addresses, and environment data. This error type supports the versioned process
+/// boundary only and does not establish a public Rust SDK stability guarantee.
 pub enum ServiceError {
     #[error("command-line arguments are invalid")]
     InvalidArguments,
@@ -63,6 +68,10 @@ impl ServiceError {
 }
 
 #[derive(Debug, serde::Serialize)]
+/// Read-only JSON returned by `nativeinfer doctor --format json`.
+///
+/// This diagnostic command is separate from the normal `serve` readiness protocol;
+/// it does not open a listener or change system state.
 pub struct DoctorReport {
     pub service_version: &'static str,
     pub os: &'static str,
@@ -70,6 +79,7 @@ pub struct DoctorReport {
 }
 
 #[derive(serde::Serialize)]
+/// Redacted JSON envelope written to stderr when process startup fails.
 pub struct ErrorEnvelope<'a> {
     pub code: &'a str,
     pub message: &'a str,
@@ -84,6 +94,12 @@ impl<'a> From<&'a ServiceError> for ErrorEnvelope<'a> {
     }
 }
 
+/// Executes the selected launcher-facing command.
+///
+/// For `serve`, successful startup writes only the versioned readiness record to
+/// stdout; normal service output and errors stay on stderr. The service enforces a
+/// loopback listener boundary. The public process protocol is versioned at its wire
+/// surfaces, while this Rust function is not a stable embeddable SDK commitment.
 pub async fn run(cli: Cli) -> Result<(), ServiceError> {
     match cli.command {
         Command::Serve(args) => server::serve(args).await,

@@ -2,11 +2,34 @@
 
 **One local runtime for every model family and the hardware already in the machine.**
 
-NativeInfer is a planned open-source, standalone Rust service for local AI inference. It will present one stable CLI and loopback HTTP API for model discovery, download, loading, inference, and removal while delegating computation to mature backends such as MLX, ONNX Runtime, sherpa-onnx, and llama.cpp.
+NativeInfer is a backend-neutral, standalone Rust service foundation for local AI
+inference. The locally implemented Foundation provides a CLI, a versioned loopback
+readiness handshake, and `GET /nativeinfer/v1/health`; future work will add model
+discovery, download, loading, inference, and removal through maintained backends such
+as MLX, ONNX Runtime, sherpa-onnx, and llama.cpp.
 
 The first consumer is the OpenLess desktop app. OpenLess launches NativeInfer as a child service and adapts to its client contract. The service remains useful to any local client that needs private, offline-capable ASR, LLM, VLM, TTS, or OCR inference.
 
-> **Status:** foundation implementation is starting. No inference backend is implemented or selected yet.
+> **Status:** the portable Foundation is locally implemented and locally verified on
+> macOS/arm64. It is not yet cross-platform verified: the three-OS CI gate has not
+> been observed green. No inference backend, transcription flow, public Rust SDK, or
+> OpenLess integration is implemented or selected.
+
+## Foundation Service Contract
+
+`nativeinfer serve --bind <loopback-address> --data-dir <path>` accepts loopback
+addresses only. On successful startup it emits exactly one versioned readiness JSON
+record to stdout; normal service logs and errors use stderr. The initial HTTP/1-only
+listener exposes only `GET /nativeinfer/v1/health`, which returns its versioned ready
+status. The listener applies a two-second HTTP header/idle deadline and a two-second
+post-signal graceful-draining deadline. The real-process suite currently contains ten
+process contract tests, including a persistent-connection header-deadline regression.
+
+The repository contains a locked three-OS GitHub Actions gate for Linux, macOS, and
+Windows, but no remote run is claimed here. Local verification uses an external
+`/tmp/nativeinfer-task4-*` Cargo target directory because this workspace's parent path
+contains `:`, which can break Cargo runtime-loader lookup when build artifacts live
+under the repository path.
 
 ## Why NativeInfer
 
