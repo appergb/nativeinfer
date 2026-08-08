@@ -194,7 +194,9 @@ shape without claiming accelerator discovery.
   included in readiness, health, doctor output, or default errors.
 - Manifest paths are validated with platform-independent rules before filesystem use.
 - Foundation performs no archive extraction or remote download.
-- Crates use `publish = false` until project licensing is decided.
+- Crates remain `publish = false`: [ADR 0006](../../adr/0006-license-contribution-policy.md)
+  selects Apache-2.0/DCO 1.1/no CLA but is inactive pending factual rights confirmation
+  and operational activation; selection does not authorize publication.
 - External validation receives only a freshly generated, secret-scanned, read-only
   project snapshot after internal integrated acceptance.
 
