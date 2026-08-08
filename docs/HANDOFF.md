@@ -1,0 +1,443 @@
+# NativeInfer Project Handoff
+
+> Purpose: restore nearly all material project and conversation context after a Compact operation or a new agent handoff.<br>
+> Snapshot date: 2026-08-08, Asia/Shanghai.<br>
+> Repository status: planning and research only; no runtime implementation exists yet.
+
+## 1. Resume Here
+
+NativeInfer is the selected name for a planned open-source, cross-platform Rust runtime that gives applications one local interface for ASR, LLM, VLM, TTS, OCR, and future model families. OpenLess is its first client, but the engine must remain independently useful and must not contain OpenLess UI assumptions.
+
+The central engineering decision is **integration first**. NativeInfer is the control, packaging, lifecycle, and compatibility layer around mature projects such as MLX, OminiX-MLX, ONNX Runtime, sherpa-onnx, and llama.cpp. It must not reimplement their tensor kernels, model forward passes, quantization, tokenizers, or weight parsers under new names.
+
+The first complete vertical slice is Qwen3-ASR 0.6B and 1.7B. The intended launch paths are MLX/OminiX on Apple Silicon, a current ONNX/Windows path selected after comparing WinML with explicit execution providers, and a continuously tested portable CPU fallback. The end-to-end scope includes discovery, hardware planning, download, verification, atomic installation, load, transcription, cancellation, health reporting, fallback, update, rollback, and removal.
+
+Before taking action, run:
+
+```sh
+cd "/Users/lvbaiqing/TRUE 开发/vlm:llm:asr/nativeinfer"
+git status -sb
+git log --oneline --decorate -5
+git remote -v
+```
+
+Then read this file, `AGENTS.md`, `docs/VISION.md`, `docs/ARCHITECTURE.md`, `docs/RESEARCH.md`, and `docs/ROADMAP.md` in that order.
+
+## 2. User Communication Preference
+
+The user explicitly permits reasoning, research, and implementation work in English or whichever language produces the strongest result. **All final summaries must be in Chinese.** Commentary should also normally be Chinese so the work remains easy to follow. Repository planning documents are currently English by design.
+
+## 3. How This Repository Was Created
+
+The conversation proceeded in these stages:
+
+1. The initial workspace contained only a Chinese planning document, `engine-vision.md`, and was not a Git repository.
+2. The user requested an `AGENTS.md` contributor guide. A concise guide was created in the parent workspace after confirming there was no build system or Git history.
+3. The user then requested a detailed English translation, web research for initial background, a memorable project name, a new folder, and a GitHub repository.
+4. Current primary sources were researched for MLX, OminiX-MLX, ONNX Runtime, DirectML/WinML, sherpa-onnx, llama.cpp, Hugging Face Hub, Qwen3-ASR, Ollama, LM Studio, and the OpenAI-compatible transcription surface.
+5. Multiple names were screened. **NativeInfer** was selected, the `nativeinfer/` folder was created, and the Chinese source was expanded into separate vision, architecture, research, roadmap, README, and contributor documents.
+6. A Git repository was initialized on `main`, the initial documentation was committed as `ce0dea3` (`docs: establish NativeInfer planning repository`), and a public GitHub repository was created at `https://github.com/appergb/nativeinfer`.
+7. Local and remote commit hashes were verified to match, and the public repository was verified to use `main` as its default branch.
+8. The user then requested that final summaries always be Chinese and asked for this nearly complete Compact-ready handoff.
+
+The original Chinese source remains untouched outside this Git repository at:
+
+```text
+/Users/lvbaiqing/TRUE 开发/vlm:llm:asr/engine-vision.md
+```
+
+The parent directory also contains its own contributor guide. The parent directory is not a Git repository. Do not accidentally move or commit those parent files into NativeInfer unless the user explicitly asks.
+
+## 4. Name Decision
+
+**NativeInfer** was chosen because:
+
+- `Native` communicates local execution and platform-native CPU/GPU/NPU acceleration.
+- `Infer` states the product function without implying training, hosting, or a model marketplace.
+- It is short, pronounceable, easy to type, and works as the lowercase repository slug `nativeinfer`.
+- The project line is: **One local runtime for every model family and the hardware already in the machine.**
+
+The screen included GitHub, crates.io, PyPI, npm, and general web search. No exact project or package collision was found on 2026-08-08. This was a practical naming check, not formal legal or trademark clearance.
+
+Rejected or weaker candidates included:
+
+- `InferMux`: an existing inference-routing repository used the exact name.
+- `ModelMux`: already crowded with API proxy and routing projects.
+- `InferPort`: an existing organization/name footprint was present.
+- `OmniInfer`: already used by an edge-inference project.
+- `AnyInfer`: already used by an API platform and another inference product.
+- `RunFuse`: had an active software-related trademark application and unrelated prior uses.
+- `InferDock`: had a live AI-related domain/product footprint.
+- `ModelRail`, `ModelSpan`, `ModelNest`, and similar options were either occupied or less immediately clear.
+
+If the project moves toward a commercial release, repeat the name search and obtain proper trademark advice before investing in branding.
+
+## 5. Product Definition
+
+### What NativeInfer owns
+
+- a stable, versioned local API and embeddable Rust interface;
+- model catalog and immutable compatibility manifests;
+- platform and accelerator discovery;
+- preflight disk, RAM, unified-memory, and VRAM planning;
+- backend selection and an explicit fallback policy;
+- on-demand runtime and model download;
+- resumable transfer, verification, atomic activation, repair, update, and rollback;
+- runtime process supervision, health, cancellation, crash recovery, and metrics;
+- backend-neutral integration for OpenLess and other clients;
+- dependency provenance, license notices, checksums, and release attestations.
+
+### What NativeInfer deliberately does not own
+
+- training or fine-tuning foundation models;
+- matrix multiplication, Metal/CUDA kernels, or NPU operators;
+- new quantization algorithms or model-file formats;
+- tokenizer, safetensors, GGUF, or ONNX parsers when maintained implementations exist;
+- rewritten Qwen encoder/decoder model code;
+- a proprietary weight-hosting network;
+- a cloud inference brokerage service;
+- silent execution of arbitrary model-repository code such as unreviewed `trust_remote_code` hooks.
+
+“Support every model” is a direction for the adapter architecture, not a day-one compatibility claim. A model becomes supported only when it has a reviewed manifest, immutable revision, working adapter, tested fallback, API conformance coverage, resource profile, license record, and documented limitations.
+
+## 6. Engineering Rules That Must Survive Compaction
+
+1. Prefer official binaries or libraries, then maintained bindings/crates, then official source builds. Carry a downstream patch only for a narrow, documented platform need.
+2. Do not copy upstream source into NativeInfer merely to rename it. Forks require a reason, divergence budget, and upstreaming plan.
+3. Keep the OpenLess installer light. Download runtime bundles only when local inference is enabled.
+4. Keep model artifacts separate from executable runtime bundles. Version and verify both.
+5. CPU is a first-class backend that must remain complete and continuously tested.
+6. Never silently choose a different model when the caller requires an exact model ID. Smaller-model fallback requires caller/user permission.
+7. Treat memory planning, artifact integrity, licensing, rollback, and actionable errors as product behavior, not release cleanup.
+8. Do not publish upstream README benchmark numbers as NativeInfer performance claims. Reproduce them on exact revisions with hardware, OS, model, quantization, input, and command recorded.
+9. Bind a local HTTP service to loopback by default. Require authentication and explicit opt-in for non-loopback access.
+10. Do not add implementation crates merely to make the tree look complete. Split crates along proven dependency and failure boundaries.
+
+## 7. Architecture at a Glance
+
+NativeInfer separates a cross-platform Rust control plane from replaceable inference backends.
+
+```mermaid
+flowchart LR
+    Client["OpenLess or another client"] --> API["API and embedded facade"]
+    API --> Registry["Registry and resolver"]
+    API --> Planner["Hardware and memory planner"]
+    Registry --> Packages["Package manager"]
+    Planner --> Supervisor["Runtime supervisor"]
+    Packages --> Supervisor
+    Supervisor --> Adapters["Backend adapters"]
+    Adapters --> MLX["MLX / OminiX"]
+    Adapters --> ONNX["ONNX Runtime / WinML"]
+    Adapters --> Sherpa["sherpa-onnx"]
+    Adapters --> Llama["llama.cpp"]
+    MLX --> Device["CPU / GPU / NPU"]
+    ONNX --> Device
+    Sherpa --> Device
+    Llama --> Device
+```
+
+### API and embedded facade
+
+Owns request validation, OpenAI-compatible request/response mapping, streaming transport, cancellation, error normalization, and protocol-version negotiation. Both the loopback HTTP service and future in-process Rust API should call the same internal application services.
+
+Initial compatibility routes:
+
+- `GET /v1/models`
+- `POST /v1/audio/transcriptions`
+- later: `/v1/responses`, `/v1/chat/completions`, `/v1/embeddings`, and `/v1/audio/speech`
+
+Native management routes belong under `/nativeinfer/v1/` and should expose catalog search, install planning, hardware inventory, download progress, package state, load/unload, health, repair, update, rollback, and removal. The OpenAI surface cannot represent those lifecycle operations.
+
+### Registry and resolver
+
+Turns a requested capability or exact model ID into a model artifact, a compatible runtime bundle, and a ranked execution plan. The resolver consumes immutable manifests rather than scraping current model pages during normal operation.
+
+A model manifest needs at least:
+
+- stable ID, upstream repository, immutable revision, and license;
+- modality, architecture, file format, quantization, languages, and input limits;
+- file list, byte sizes, hashes, and optional signature/attestation;
+- supported OS, architecture, backend, and minimum runtime versions;
+- required tokenizer, vocabulary, projector, preprocessing, or aligner assets;
+- estimated memory class and measured hardware profiles when available;
+- known limitations and quality-validation status.
+
+### Hardware and memory planner
+
+Collects OS, architecture, CPU features, installed/available memory, accelerator identity, driver/runtime version, free disk, and backend probes. Model file size is not working memory; planners must include caches, temporary buffers, audio features, context, and runtime overhead.
+
+The planner returns ranked plans with reasons and confidence. After a successful load, measured peak and steady-state memory should be stored against a hardware fingerprint to improve later recommendations without weakening hard safety checks.
+
+The default fallback ladder is:
+
+1. requested model on the preferred accelerator;
+2. a lower-memory quantization of the same model;
+3. a smaller model in the family, only when allowed;
+4. an alternate compatible backend;
+5. CPU;
+6. an actionable error that reports required versus available resources.
+
+### Package manager
+
+Downloads into staging with progress, resume, cancellation, disk reservation, and rate/error reporting. It validates hashes, archive paths, manifests, platform compatibility, and license metadata before atomically switching a small active-version pointer. Failed updates must leave the last known-good package usable.
+
+A content-addressed internal store can deduplicate identical files across models and revisions. Removal must use reference tracking so deleting one installed model does not destroy shared artifacts.
+
+### Runtime supervisor
+
+Native libraries can crash the host through driver incompatibility, out-of-memory failures, corrupt artifacts, or upstream bugs. The current architecture hypothesis is to supervise risky backends in child processes and preserve an optional in-process mode only for trusted embedding scenarios. Both modes should share one internal protocol.
+
+The supervisor owns readiness deadlines, warmup, request cancellation, graceful unload, crash attribution, restart budgets, health probes, metrics, and runtime-version rollback. Process-boundary policy remains an explicit spike decision, not a settled fact.
+
+### Backend adapters
+
+Adapters should remain narrow. The common lifecycle is capability probe, artifact validation, load, infer or stream, cancel, metrics, and unload. Modality-specific request/response types should remain distinct instead of forcing ASR, text generation, VLM input, and TTS into one oversized structure.
+
+## 8. Critical Flows
+
+### Install flow
+
+1. The client selects a capability/model and optional quality preference.
+2. The hardware planner probes the machine.
+3. The resolver returns one or more compatible model/runtime plans.
+4. NativeInfer reports download size, expected memory class, backend, and alternatives.
+5. After approval, the package manager reserves disk and downloads into staging.
+6. Files, manifests, hashes, platform metadata, and licenses are validated.
+7. The installation is atomically activated; failed staging data is never treated as installed.
+
+### Inference flow
+
+1. Validate the request and resolve an exact installed model revision.
+2. Reuse a healthy loaded backend or request a load from the supervisor.
+3. Confirm the selected plan still fits current resources.
+4. Execute through the backend adapter while forwarding cancellation and structured events.
+5. Normalize output into the compatibility or native response contract.
+6. Record latency, throughput/real-time factor, memory, backend/device, and fallback reason without logging private content by default.
+
+### Update and rollback flow
+
+1. Resolve a new immutable manifest revision.
+2. Stage and verify it without modifying the active version.
+3. Run package/backend health checks.
+4. Switch activation atomically.
+5. Keep a bounded known-good version for rollback.
+6. Remove old unreferenced content only after the new version remains healthy.
+
+## 9. Backend Strategy and Current Research Corrections
+
+### Apple Silicon
+
+Primary hypothesis: OminiX model crates over MLX through maintained Rust bindings. Compare source-built and prebuilt MLX packages, verify unified-memory reporting, and test the exact macOS support range. llama.cpp or another CPU-capable path remains supporting fallback.
+
+### Windows
+
+The original Chinese draft assumed ONNX Runtime with DirectML. Current Microsoft documentation says DirectML remains supported but is in sustained engineering and directs new development toward WinML. Do not lock the bundle design to old DirectML assumptions. The first spike must compare WinML dynamic provider selection with explicitly packaged ONNX Runtime provider variants, while sherpa-onnx and llama.cpp remain candidates.
+
+### Linux
+
+Initial candidates are ONNX Runtime and llama.cpp with CPU and justified CUDA variants. Current MLX documentation also advertises Linux CPU and CUDA packages, which corrects the older “MLX equals macOS only” assumption. Benchmark maturity before making MLX a Linux primary path.
+
+### Speech-specific path
+
+sherpa-onnx already spans desktop, mobile, embedded, and several accelerator targets and now includes Qwen3-ASR support and Rust examples. It is a strong Windows or CPU path and may also solve genuine streaming use cases that chunked OminiX ASR does not.
+
+### GGUF path
+
+llama.cpp offers broad GGUF and quantized CPU/GPU support, prebuilt distribution, and an OpenAI-compatible server. Its current multimodal documentation lists Qwen3-ASR but calls audio support experimental. Treat it as a comparison and portable path until quality and stability are reproduced.
+
+### OminiX correction
+
+The Chinese source said OminiX's documented `ominix-api` server code was missing and therefore the API had to be written from scratch. That fact became stale. The current OminiX-MLX repository documents and contains an API server with OpenAI-compatible ASR and TTS routes. Inspect and reuse suitable pieces, but do not let its MLX-specific assumptions define NativeInfer's public architecture.
+
+### Version correction
+
+The Chinese source cited MLX v0.30.1 and sherpa-onnx v1.13.2. The 2026-08-08 research snapshot found MLX v0.32.0 and sherpa-onnx v1.13.3 on upstream release pages. These are evidence of upstream churn, not automatic dependency selections. Recheck before implementation.
+
+## 10. Upstream Projects Already Identified
+
+| Project | Intended role | Initial integration direction |
+|---|---|---|
+| `OminiX-ai/OminiX-MLX` | Rust MLX model families and possible API reuse | Direct crate dependency; inspect API boundaries |
+| `oxiglade/mlx-rs` | Safe Rust bindings for MLX | Direct dependency |
+| `ml-explore/mlx` | MLX kernels/runtime | Official/prebuilt library first; source build when required |
+| `ml-explore/mlx-c` | C API used by binding layers | Build-time or official artifact |
+| `k2-fsa/sherpa-onnx` | Portable ASR/TTS, ONNX and NPU paths | Library/crate plus verified binary packages |
+| `ggml-org/llama.cpp` | GGUF and portable quantized inference | Official library/executable or maintained binding |
+| `QwenLM/Qwen3-ASR` | Initial model specification and weights | Upstream reference and immutable model revisions |
+| `second-state/qwen3_asr_rs` | Alternative Rust ASR implementation | Comparison/benchmark only at first |
+| `ollama/ollama` | Local model-management product pattern | Design reference only |
+
+The original draft states that OminiX-MLX had already been cloned under an OpenLess app vendor path (`1-app/openless-all/app/src-tauri/vendor/ominix-mlx`). That path was not available or independently verified in the current NativeInfer workspace. Re-locate it before assuming the checkout still exists.
+
+Initial model artifacts named in the source are:
+
+- `mlx-community/Qwen3-ASR-0.6B-8bit`;
+- `mlx-community/Qwen3-ASR-1.7B-8bit`;
+- official k2-fsa Qwen3-ASR INT8 release artifacts;
+- Qwen3-ASR GGUF artifacts for the llama.cpp comparison.
+
+Upstream size and performance numbers are documented in `docs/RESEARCH.md` only as investigation leads. NativeInfer has not reproduced them.
+
+## 11. Proposed Cargo Workspace
+
+```text
+nativeinfer/
+├── Cargo.toml
+├── crates/
+│   ├── nativeinfer-api/
+│   ├── nativeinfer-core/
+│   ├── nativeinfer-hardware/
+│   ├── nativeinfer-registry/
+│   ├── nativeinfer-packages/
+│   ├── nativeinfer-supervisor/
+│   ├── nativeinfer-backend-mlx/
+│   ├── nativeinfer-backend-onnx/
+│   ├── nativeinfer-backend-sherpa/
+│   └── nativeinfer-backend-llama/
+├── manifests/
+├── tests/fixtures/
+└── docs/
+```
+
+This is a target dependency map, not authorization to scaffold ten empty crates. The next implementation should begin with the smallest portable core needed to validate the model and runtime manifest contracts, then split adapters as the spikes prove their boundaries.
+
+## 12. Milestone Sequence
+
+### Milestone 0: foundation and contracts
+
+Choose the project license and contribution terms. Establish the Cargo workspace, CI matrix, formatting/lint rules, threat model, dependency/license inventory, manifest schemas, backend trait prototype, error taxonomy, versioned local protocol, and executable conformance fixtures.
+
+### Milestone 1: disposable backend spikes
+
+Build minimal Qwen3-ASR runners for OminiX/MLX on Apple Silicon, WinML or selected ONNX providers on Windows, sherpa-onnx on Windows/CPU, and llama.cpp GGUF. Measure clean build time, redistributable bundle size, cold start, peak memory, real-time factor, long-audio behavior, cancellation, and crash recovery.
+
+Exit only after evidence selects one primary path per launch platform and a tested CPU fallback.
+
+### Milestone 2: ASR vertical slice
+
+Build the complete lifecycle for Qwen3-ASR 0.6B and 1.7B, including plans, downloads, verification, atomic install, load/warmup, transcription, cancellation, update, unload/removal, structured health, and fallback. A clean supported machine must reach a verified transcript without developer tools.
+
+### Milestone 3: OpenLess integration
+
+Rewrite application-side local-model logic against NativeInfer. OpenLess renders plans and progress but no longer decides model formats or platform backends. Keep legacy ASR only as a temporary comparison/migration flag until measurable quality, latency, stability, and recovery requirements pass.
+
+### Milestone 4: release engineering
+
+Produce platform runtime bundles, checksums, notices, SBOMs, signing/attestation, staged channels, compatibility testing, withdrawal, and rollback.
+
+### Milestone 5: additional families
+
+Expand only after ASR validates the contracts: LLM generation/embeddings, VLM, TTS, OCR, then stable NPU integrations.
+
+## 13. Decisions Already Made
+
+- Project name: NativeInfer; repository slug: `nativeinfer`.
+- Repository: public `appergb/nativeinfer`, default branch `main`.
+- Implementation language for the control plane: Rust.
+- First client: OpenLess; architecture remains client-independent.
+- First model family: ASR, specifically Qwen3-ASR 0.6B and 1.7B.
+- Core approach: integrate upstream engines, do not build a new tensor engine.
+- App packaging: runtime bundles are downloaded on demand, not included in the normal installer.
+- Model lifecycle and runtime lifecycle are unified at the control plane but independently versioned as artifacts.
+- CPU fallback is mandatory and must be tested.
+- Public inference routes should be OpenAI-compatible when semantics match; NativeInfer-specific lifecycle routes are separate.
+- Downloads and updates must verify immutable artifacts and activate atomically.
+- Existing OpenLess backends remain transition/comparison paths until the new ASR slice passes.
+- Planning documents and source comments can be English; final user summaries must be Chinese.
+
+## 14. Decisions Not Yet Made
+
+Do not silently choose these in a future implementation:
+
+1. **Project license.** The repository is public but has no license, so it is not yet legally open-source for reuse. Apache-2.0 may fit many dependencies, but the user must approve the legal choice.
+2. **Repository ownership.** It currently lives under the personal account `appergb`; no organization destination has been selected.
+3. **Formal trademark clearance.** Only a practical collision screen was performed.
+4. **Supported launch matrix.** Minimum macOS/Windows/Linux versions and CPU architectures remain undefined.
+5. **Windows primary runtime.** WinML versus explicit ONNX Runtime providers requires benchmarking and an ADR.
+6. **Backend isolation.** Which adapters must run out-of-process remains a spike decision.
+7. **Streaming ASR.** OminiX chunking may not satisfy live-caption latency; compare sherpa streaming and the legacy C engine.
+8. **Memory model.** Preflight coefficients and safety margins require measured data.
+9. **Distribution and mirrors.** GitHub Releases, a separate manifest service, and regional mirrors have not been chosen.
+10. **Artifact trust.** Signing/attestation technology and key ownership remain undecided.
+11. **Exact API versioning and error schema.** Only route families and responsibilities are proposed.
+12. **Dependency pins.** Research versions are snapshots, not selections.
+13. **Redistribution approval.** Source licenses do not automatically settle every model or prebuilt binary asset.
+14. **Telemetry policy.** Local structured metrics are planned; any external reporting requires explicit privacy design and opt-in.
+
+## 15. Recommended Immediate Next Work
+
+The highest-value continuation is not a full engine scaffold. It is a small, executable foundation that forces the unresolved contracts into the open.
+
+1. Ask the user to choose or approve the project license and whether the repository should remain under `appergb`.
+2. Create focused ADRs for:
+   - Windows runtime selection;
+   - backend process isolation;
+   - model/runtime manifest and trust chain;
+   - API compatibility/versioning;
+   - dependency and redistribution policy.
+3. Create the smallest Cargo workspace with:
+   - model and runtime manifest structs;
+   - validation for immutable revisions, hashes, sizes, platform selectors, and licenses;
+   - a backend capability/plan trait;
+   - typed error categories;
+   - fixture manifests and negative tests.
+4. Keep every portable crate buildable on macOS, Windows, and Linux CI before adding native backend dependencies.
+5. Run backend spikes as separate, disposable experiments. Do not entangle them with the production package manager before primary paths are selected.
+6. Define ASR quality and performance fixtures before benchmarking so backend choice is not based only on speed.
+
+Suggested first executable acceptance test:
+
+```text
+Given a Qwen3-ASR model manifest and four runtime variants,
+when the hardware inventory describes a supported Apple Silicon machine,
+the planner returns a ranked MLX plan plus a tested CPU fallback;
+when a hash, license, platform selector, or memory bound is invalid,
+validation fails with a stable, actionable error category.
+```
+
+## 16. Verification Already Performed
+
+For the initial repository creation:
+
+- every required documentation file existed and was non-empty;
+- the generated repository documents contained no untranslated Chinese text;
+- `git diff --cached --check` passed after fixing one Markdown trailing-space issue;
+- the staged diff was scanned for credential-assignment patterns;
+- the initial commit completed successfully;
+- the local and remote commit hashes matched exactly;
+- GitHub reported the repository as public with `main` as default;
+- the remote root contained `.gitignore`, `AGENTS.md`, `README.md`, and `docs/`;
+- the working tree was clean after publishing.
+
+No Rust build, test, lint, or benchmark was run because there is no Cargo workspace or implementation yet. Never report those checks as passed.
+
+## 17. Current Repository Files
+
+- `README.md`: public entry point and short product statement.
+- `AGENTS.md`: repository-specific contribution, testing, Git, and security rules.
+- `docs/HANDOFF.md`: this Compact and agent recovery document.
+- `docs/VISION.md`: detailed product purpose, goals, non-goals, principles, and success criteria.
+- `docs/ARCHITECTURE.md`: initial component model, APIs, manifests, packaging, backend strategy, security, and open architecture questions.
+- `docs/RESEARCH.md`: dated web research, primary sources, ecosystem corrections, upstream integration table, and naming result.
+- `docs/ROADMAP.md`: milestone sequence, acceptance evidence, risk table, and definition of model support.
+- `.gitignore`: excludes Rust output, local secrets/logs, downloaded models/runtimes, common model formats, and editor state.
+
+## 18. Compact-Core Summary
+
+If only one section survives the next compression, preserve this:
+
+- Build **NativeInfer**, a Rust control plane for local multimodal inference; do not build new inference kernels.
+- OpenLess is the first client, but the runtime and API remain independent and embeddable.
+- The repository is public at `https://github.com/appergb/nativeinfer`; the local path is `/Users/lvbaiqing/TRUE 开发/vlm:llm:asr/nativeinfer`.
+- The original Chinese source is preserved one directory above and is not part of the Git repository.
+- The first vertical slice is Qwen3-ASR 0.6B/1.7B with Apple Silicon MLX/OminiX, a Windows path selected after WinML/ONNX comparison, and a real CPU fallback.
+- Core components are API facade, registry/resolver, hardware-memory planner, package manager, runtime supervisor, and thin backend adapters.
+- Model artifacts and executable runtime bundles are independently versioned, verified, staged, atomically activated, and rollback-capable.
+- OpenAI-compatible inference routes coexist with `/nativeinfer/v1/` lifecycle and hardware-management routes.
+- Current research corrects the original draft: OminiX now has the documented API server; MLX now advertises Linux CPU/CUDA packages; DirectML is in sustained engineering and WinML must be evaluated.
+- llama.cpp Qwen3-ASR audio is currently experimental; sherpa-onnx is a strong portable/streaming candidate.
+- Never treat upstream performance numbers as verified NativeInfer results.
+- The repository has no license yet. Do not choose one silently; public visibility alone does not make reuse legally open-source.
+- Other open decisions include repository ownership, Windows runtime, process isolation, streaming, memory coefficients, signing, distribution, API schema, telemetry, dependency pins, and redistribution rights.
+- Next: settle governance decisions, write ADRs, implement manifest validation and a backend-planning contract, then run isolated backend spikes before building the full package manager.
+- The user permits English reasoning and repository docs but requires every final summary in Chinese.

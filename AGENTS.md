@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-NativeInfer is currently a planning repository. `README.md` is the entry point; `docs/VISION.md` defines product scope, `docs/ARCHITECTURE.md` describes the proposed system, `docs/RESEARCH.md` records dated external evidence, and `docs/ROADMAP.md` contains milestones and exit criteria.
+NativeInfer is currently a planning repository. `README.md` is the entry point. Read `docs/HANDOFF.md` first when resuming from compacted or incomplete context; it records current state, decisions, and the next execution order. `docs/VISION.md` defines product scope, `docs/ARCHITECTURE.md` describes the proposed system, `docs/RESEARCH.md` records dated external evidence, and `docs/ROADMAP.md` contains milestones and exit criteria.
 
 When implementation begins, use a root Cargo workspace. Put reusable components in `crates/<crate-name>/src/`, crate integration tests in `crates/<crate-name>/tests/`, and shared fixtures in `tests/fixtures/`. Keep API, model registry, package management, hardware planning, and backend adapters separate. Never commit model weights, downloaded runtimes, credentials, or build output.
 
