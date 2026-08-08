@@ -348,7 +348,10 @@ nativeinfer/
 └── docs/
 ```
 
-This is a target dependency map, not authorization to scaffold ten empty crates. The next implementation should begin with the smallest portable core needed to validate the model and runtime manifest contracts, then split adapters as the spikes prove their boundaries.
+This is a target dependency map, not authorization to scaffold ten empty crates. The
+portable core for model/runtime manifest validation and deterministic planning now
+exists; future crate splits remain conditional on backend-spike evidence proving their
+dependency and failure boundaries.
 
 ## 12. Milestone Sequence
 
@@ -417,34 +420,27 @@ Do not silently choose these in a future implementation:
 
 ## 15. Recommended Immediate Next Work
 
-The highest-value continuation is not a full engine scaffold. It is a small, executable foundation that forces the unresolved contracts into the open.
+The historical portable-core acceptance has been satisfied locally: the workspace,
+manifest validation, deterministic planner, and Foundation process contracts now exist.
+They are not current implementation work. The evidence-based next sequence is:
 
-1. Proceed with local crates marked `publish = false`; keep contributions and distribution blocked until the user chooses the project license and repository policy.
-2. Create focused ADRs for:
-   - Windows runtime selection;
-   - backend process isolation;
-   - model/runtime manifest and trust chain;
-   - API compatibility/versioning;
-   - dependency and redistribution policy.
-3. Create the smallest Cargo workspace with:
-   - model and runtime manifest structs;
-   - validation for immutable revisions, hashes, sizes, platform selectors, and licenses;
-   - a backend capability/plan trait;
-   - typed error categories;
-   - fixture manifests and negative tests.
-4. Keep every portable crate buildable on macOS, Windows, and Linux CI before adding native backend dependencies.
-5. Run backend spikes as separate, disposable experiments. Do not entangle them with the production package manager before primary paths are selected.
-6. Define ASR quality and performance fixtures before benchmarking so backend choice is not based only on speed.
-
-Suggested first executable acceptance test:
-
-```text
-Given a Qwen3-ASR model manifest and four runtime variants,
-when the hardware inventory describes a supported Apple Silicon machine,
-the planner returns a ranked MLX plan plus a tested CPU fallback;
-when a hash, license, platform selector, or memory bound is invalid,
-validation fails with a stable, actionable error category.
-```
+1. Settle the owner decisions for license, contribution policy, governance, and release
+   authority. Keep local crates marked `publish = false` and do not distribute or accept
+   implementation contributions under an unselected license.
+2. Push for review and observe the locked Linux/macOS/Windows CI matrix. Fix actual
+   cross-platform failures if they occur; Milestone 0 remains incomplete until a green
+   matrix is observed.
+3. Complete remaining Milestone 0 evidence without treating it as implemented: a
+   dependency/license inventory, threat model, supported platform matrix, and the
+   outstanding lifecycle/inference API decisions.
+4. Define ASR quality and performance fixtures plus a reproducible backend-spike
+   measurement protocol before comparing implementations.
+5. Run disposable Qwen3-ASR spikes for MLX/OminiX on Apple Silicon, Windows WinML and
+   ONNX Runtime options, sherpa-onnx on CPU/Windows, and a llama.cpp comparison. Keep
+   spike work isolated from the production package manager and ASR vertical slice.
+6. Record the measured primary and fallback choice, backend-isolation, artifact-trust,
+   and API decisions in ADRs before starting a production package manager or ASR
+   vertical slice. Do not infer benchmark results until the spikes produce evidence.
 
 ## 16. Verification Already Performed
 
