@@ -1,4 +1,5 @@
 pub const API_VERSION: &str = "v1-preview";
+// This limits handler execution after Hyper has parsed a complete request.
 pub const REQUEST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]

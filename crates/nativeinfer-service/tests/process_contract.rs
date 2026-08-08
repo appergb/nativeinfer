@@ -3,7 +3,7 @@ use std::net::TcpListener;
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tempfile::TempDir;
 
@@ -313,6 +313,86 @@ fn serve_remains_available_without_a_shutdown_signal_past_drain_deadline() {
     assert!(stderr_text.is_empty());
 }
 
+#[test]
+fn serve_closes_an_incomplete_http_header_without_stopping_the_service() {
+    let data_dir = TempDir::new().expect("temporary directory exists");
+    let data_dir_text = data_dir.path().to_str().expect("temporary path is UTF-8");
+    let mut guard = ChildGuard::spawn(&[
+        "serve",
+        "--bind",
+        "127.0.0.1:0",
+        "--data-dir",
+        data_dir_text,
+    ]);
+    let stdout = guard.child_mut().stdout.take().expect("stdout is piped");
+    let stderr = guard.child_mut().stderr.take().expect("stderr is piped");
+    let (first_line, complete_stdout) = read_stdout(stdout);
+    let ready_line = first_line
+        .recv_timeout(TIMEOUT)
+        .expect("readiness arrives promptly");
+    let ready: serde_json::Value =
+        serde_json::from_str(&ready_line).expect("readiness line is JSON");
+    let address = ready["base_url"]
+        .as_str()
+        .expect("base URL is text")
+        .trim_start_matches("http://");
+
+    let mut incomplete = std::net::TcpStream::connect(address).expect("listener is reachable");
+    incomplete
+        .set_read_timeout(Some(Duration::from_secs(4)))
+        .expect("header read timeout is configured");
+    incomplete
+        .write_all(b"GET /nativeinfer/v1/health HTTP/1.1\r\nHost: localhost\r\n")
+        .expect("incomplete header writes");
+    let mut byte = [0_u8; 1];
+    match incomplete.read(&mut byte) {
+        Ok(0) => {}
+        Ok(_) => panic!("incomplete header unexpectedly received a response"),
+        Err(error)
+            if matches!(
+                error.kind(),
+                std::io::ErrorKind::ConnectionAborted
+                    | std::io::ErrorKind::ConnectionReset
+                    | std::io::ErrorKind::UnexpectedEof
+            ) => {}
+        Err(error) => panic!("incomplete header was not closed before the deadline: {error}"),
+    }
+    assert!(
+        guard
+            .child_mut()
+            .try_wait()
+            .expect("child status is available")
+            .is_none(),
+        "header deadline must not stop the service"
+    );
+
+    let mut health = std::net::TcpStream::connect(address).expect("health listener is reachable");
+    health
+        .set_read_timeout(Some(TIMEOUT))
+        .expect("health read timeout is configured");
+    health
+        .write_all(
+            b"GET /nativeinfer/v1/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+        )
+        .expect("health request writes");
+    let mut response = String::new();
+    health
+        .read_to_string(&mut response)
+        .expect("health response reads");
+    assert!(response.starts_with("HTTP/1.1 200"));
+
+    guard.terminate_and_wait();
+    let stdout = complete_stdout
+        .recv_timeout(TIMEOUT)
+        .expect("stdout drains after termination");
+    assert_eq!(stdout.lines().count(), 1);
+    let mut stderr_text = String::new();
+    BufReader::new(stderr)
+        .read_to_string(&mut stderr_text)
+        .expect("stderr drains");
+    assert!(stderr_text.is_empty());
+}
+
 #[cfg(unix)]
 #[test]
 fn serve_terminates_after_sigterm_despite_an_incomplete_http_request() {
@@ -342,6 +422,7 @@ fn serve_terminates_after_sigterm_despite_an_incomplete_http_request() {
         .write_all(b"GET /nativeinfer/v1/health HTTP/1.1\r\nHost: localhost\r\n")
         .expect("incomplete request writes");
 
+    let signal_started = Instant::now();
     let signal_status = Command::new("kill")
         .args(["-TERM", &guard.child_mut().id().to_string()])
         .status()
@@ -351,6 +432,10 @@ fn serve_terminates_after_sigterm_despite_an_incomplete_http_request() {
         .wait_for_exit(TIMEOUT)
         .expect("service exits without a forced kill");
     assert!(status.success(), "service exits cleanly after SIGTERM");
+    assert!(
+        signal_started.elapsed() <= Duration::from_secs(3),
+        "service drain must remain bounded near two seconds"
+    );
     drop(stream);
 
     let stdout = complete_stdout
