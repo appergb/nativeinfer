@@ -2,7 +2,10 @@
 
 > Purpose: restore nearly all material project and conversation context after a Compact operation or a new agent handoff.<br>
 > Snapshot date: 2026-08-08, Asia/Shanghai.<br>
-> Repository status: planning and research only; no runtime implementation exists yet.
+> Repository status: Tasks 1-4 locally implement a backend-neutral Foundation with
+> two portable crates, a loopback-only service, versioned readiness, and health.
+> Evidence is local macOS/arm64 only; the locked three-OS GitHub Actions gate is
+> defined but has not been pushed or observed green.
 
 ## 1. Resume Here
 
@@ -444,7 +447,12 @@ For the initial repository creation:
 - the remote root contained `.gitignore`, `AGENTS.md`, `README.md`, and `docs/`;
 - the working tree was clean after publishing.
 
-No Rust build, test, lint, or benchmark was run because there is no Cargo workspace or implementation yet. Never report those checks as passed.
+At the time of this initial-repository verification, no Rust build, test, lint, or
+benchmark was run because the Cargo workspace and implementation did not yet exist.
+That historical result does not describe the current Foundation: Tasks 1-4 have local
+locked Cargo verification recorded in the Task 4 Module Implementation Report. The
+current evidence remains local macOS/arm64 only; do not claim a GitHub three-OS green
+result, cross-platform verification, release readiness, or external validation.
 
 ## 17. Current Repository Files
 
