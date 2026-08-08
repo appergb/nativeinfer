@@ -355,6 +355,66 @@ fn rejects_artifact_path_segments_disallowed_by_portable_filename_rules() {
     }
 }
 
+#[test]
+fn rejects_ascii_casefolded_duplicate_artifact_paths_with_the_second_raw_path() {
+    let mut value = reviewed_model_manifest();
+    value["artifacts"][0]["path"] = serde_json::json!("Weights/Model.safetensors");
+    let mut duplicate = value["artifacts"][0].clone();
+    duplicate["path"] = serde_json::json!("weights/model.SAFETENSORS");
+    value["artifacts"]
+        .as_array_mut()
+        .expect("fixture artifacts are an array")
+        .push(duplicate);
+    let bytes = serde_json::to_vec(&value).expect("mutated fixture serializes");
+    let error = parse_model_manifest(&bytes).expect_err("ASCII-case aliases must fail");
+
+    assert_eq!(error.code(), "manifest.duplicate_path");
+    assert_eq!(error.to_string(), "artifact path is duplicated");
+    assert!(matches!(
+        error,
+        ManifestError::DuplicatePath { path } if path == "weights/model.SAFETENSORS"
+    ));
+}
+
+#[test]
+fn rejects_precomposed_unicode_artifact_path_segment() {
+    assert_unsafe_artifact_path("weights/modél.safetensors", "precomposed Unicode");
+}
+
+#[test]
+fn rejects_decomposed_unicode_artifact_path_segment() {
+    assert_unsafe_artifact_path("weights/modél.safetensors", "decomposed Unicode");
+}
+
+#[test]
+fn rejects_artifact_path_segments_with_leading_ascii_space() {
+    let mut value = reviewed_model_manifest();
+    value["artifacts"][0]["path"] = serde_json::json!("weights/ model.safetensors");
+    let bytes = serde_json::to_vec(&value).expect("mutated fixture serializes");
+    let error = parse_model_manifest(&bytes).expect_err("leading ASCII space must fail");
+
+    assert_eq!(error.code(), "manifest.unsafe_path");
+    assert_eq!(error.to_string(), "artifact path is unsafe");
+    assert!(matches!(
+        error,
+        ManifestError::UnsafePath { path } if path == "weights/ model.safetensors"
+    ));
+}
+
+fn assert_unsafe_artifact_path(path: &str, name: &str) {
+    let mut value = reviewed_model_manifest();
+    value["artifacts"][0]["path"] = serde_json::json!(path);
+    let bytes = serde_json::to_vec(&value).expect("mutated fixture serializes");
+    let error = parse_model_manifest(&bytes).expect_err(name);
+
+    assert_eq!(error.code(), "manifest.unsafe_path", "{name}");
+    assert_eq!(error.to_string(), "artifact path is unsafe", "{name}");
+    assert!(
+        matches!(error, ManifestError::UnsafePath { path: actual } if actual == path),
+        "{name}"
+    );
+}
+
 fn reviewed_model_manifest() -> serde_json::Value {
     serde_json::from_slice(include_bytes!("fixtures/manifests/model-valid.json"))
         .expect("fixture is JSON")

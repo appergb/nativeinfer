@@ -410,7 +410,7 @@ fn validate_artifacts(raw_artifacts: Vec<RawArtifact>) -> Result<Vec<Artifact>, 
 
     let mut paths = std::collections::BTreeSet::new();
     for artifact in &artifacts {
-        if !paths.insert(&artifact.path) {
+        if !paths.insert(artifact.path.to_ascii_lowercase()) {
             return Err(ManifestError::DuplicatePath {
                 path: artifact.path.clone(),
             });
@@ -431,8 +431,10 @@ fn is_portable_path(path: &str) -> bool {
 
 fn is_portable_path_segment(segment: &str) -> bool {
     !segment.is_empty()
+        && segment.is_ascii()
         && segment != "."
         && segment != ".."
+        && !segment.starts_with(' ')
         && !segment.ends_with(['.', ' '])
         && !segment.chars().any(|character| {
             character.is_control() || matches!(character, '<' | '>' | '"' | '|' | '?' | '*')

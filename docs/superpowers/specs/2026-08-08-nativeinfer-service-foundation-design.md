@@ -86,6 +86,13 @@ An immutable revision is a lowercase hexadecimal identifier of 40 or 64 characte
 Branches such as `main`, mutable tags, empty values, absolute artifact paths, parent
 traversal, backslashes, duplicate paths, empty platform lists, and the reserved
 case-insensitive license placeholder `unknown` are rejected at the boundary.
+Artifact paths use a portable Foundation package-path subset: every `/`-delimited
+segment is ASCII-only and retains the existing relative-path, control-character,
+portable-filename, Windows device-name, and trailing-dot-or-ASCII-space restrictions;
+leading ASCII space is also rejected. Artifact duplicate identity is the complete valid
+path under ASCII case folding, so path and directory-segment case aliases are duplicates;
+the duplicate error retains the second declared raw path. This subset does not define a
+path-length policy or Unicode normalization behavior.
 Foundation treats every other non-empty license value as an opaque identifier. SPDX,
 `LicenseRef-*`, model-card, and redistribution-policy validation belongs to the later
 trust/policy gate; Foundation must not invent an unapproved license allowlist.
