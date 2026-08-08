@@ -62,14 +62,18 @@ See [ADR 0001](adr/0001-standalone-service-boundary.md).
   confirms health. A pre-ready shutdown emits no readiness. Startup registration or
   listening errors uniformly shut down, abort, and await started tasks, release the
   listener, and preserve the in-process root error source.
-- Local test counts are 16 core contracts, 15 service library tests, 12 real-process
-  contract tests, and 43 workspace tests. This state is represented by commits
-  `4d63ec7`, `e1a546d`, `0113614`, and `bd0c103`; their integrated review package is
-  PASS.
-  Windows runtime signal behavior was not executed locally.
+- Final local verification reports 51 workspace tests: 20 core contracts
+  (12 manifest + 8 planner), 19 service library tests, and 12 real-process contract
+  tests. Earlier evidence commits `4d63ec7`, `e1a546d`, `0113614`, and `bd0c103`
+  remain relevant; final corrective commits are `93cf903` (Service readiness/shutdown
+  serialization), `622d48b` (portable artifact identities), and `bb67687`
+  (server-first simultaneous-ready handling and untracking the internal report).
+  This reuses the final reviewer's 51/51 local evidence. Windows runtime signal
+  behavior was not executed locally.
 - This is local macOS/arm64 evidence only. The locked three-OS CI definition exists,
   but no Linux, macOS, and Windows matrix run has been observed green; Phase 1 and no
   roadmap milestone are therefore not complete or cross-platform verified.
+  The three-OS CI gate has not been observed green.
 - Local Cargo verification uses external `/tmp/nativeinfer-integrated-fix-*` target
   directories because the parent workspace path contains `:`, which can break Cargo runtime-loader
   lookup when artifacts are placed below this repository.

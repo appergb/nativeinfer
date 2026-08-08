@@ -42,6 +42,10 @@ Tasks 1-4 and the current CI/docs hardening are implemented on branch
   the active-stream limit; `0113614` and `bd0c103`: startup-task cleanup and preserved
   registration errors; `81bb086`: immutable checkout and no persisted credentials in
   the portable CI definition.
+- `93cf903`: Service readiness/shutdown serialization; `622d48b`: portable artifact
+  identities; `bb67687`: server-first simultaneous-ready handling and untracking the
+  internal report. These are final corrective commits; the earlier evidence commits
+  above remain relevant.
 
 The current Foundation has only `nativeinfer-core` and `nativeinfer-service`. It is a
 backend-neutral local process foundation, not an inference implementation: there is
@@ -62,11 +66,14 @@ releases its permit; it does not prioritize health traffic. Startup registration
 uniformly shut down, abort, and await started tasks, release the listener, and retain
 the in-process root error source. `axum-server 0.8.0` and `hyper-util 0.1.20` were
 adopted during Task 3 security reverification as maintained connection-lifecycle
-adapters. Current local counts are 16 core contracts, 15 service library tests, 12
-real-process contract tests, and 43 workspace tests. Commits `4d63ec7`, `e1a546d`,
-`0113614`, and `bd0c103` carry the final Foundation fixes; their integrated review
-package is PASS.
-Windows runtime signal behavior was not executed locally.
+adapters. Final local verification reports 51 workspace tests: 20 core contracts
+(12 manifest + 8 planner), 19 service library tests, and 12 real-process contract
+tests. Earlier evidence commits `4d63ec7`, `e1a546d`, `0113614`, and `bd0c103` remain
+relevant. Final corrective commits are `93cf903` (Service readiness/shutdown
+serialization), `622d48b` (portable artifact identities), and `bb67687`
+(server-first simultaneous-ready handling and untracking the internal report). This
+reuses the final reviewer's 51/51 local evidence. Windows runtime signal behavior was
+not executed locally.
 
 All Foundation evidence remains local macOS/arm64 evidence. The locked Linux/macOS/
 Windows GitHub Actions gate is defined but has not been pushed and no remote matrix
@@ -77,6 +84,7 @@ the parent workspace path contains `:` and can break Cargo runtime-loader lookup
 artifacts live under the repository path. The former `/tmp/nativeinfer-task4-*` path
 is historical Task 4 evidence only. The current integrated evidence uses the
 `nativeinfer-integrated-fix-*` prefix.
+The three-OS CI gate has not been observed green.
 
 ## 3. How This Repository Was Created
 
@@ -460,12 +468,13 @@ At the time of this initial-repository verification, no Rust build, test, lint, 
 benchmark was run because the Cargo workspace and implementation did not yet exist.
 That historical result does not describe the current Foundation. The current local
 evidence is summarized in Section 2.1: locked Cargo verification using the external
-target directory reports 16 core contracts, 15 service library tests, 12 real-process
-contract tests, and 43 workspace tests, with an integrated review package PASS for the
-listed Foundation fixes. Ignored local developer reports are working evidence, not
-durable repository artifacts. The current evidence remains local macOS/arm64 only; do
-not claim a GitHub three-OS green result, cross-platform verification, release
-readiness, or external validation.
+target directory reports 51 workspace tests: 20 core contracts (12 manifest + 8
+planner), 19 service library tests, and 12 real-process contract tests. It reuses the
+final reviewer's 51/51 local evidence for the earlier and final corrective commits
+listed there. Ignored local developer reports are working evidence, not durable
+repository artifacts. The current evidence remains local macOS/arm64 only; do not
+claim a GitHub three-OS green result, cross-platform verification, release readiness,
+or external validation.
 
 ## 17. Current Repository Files
 

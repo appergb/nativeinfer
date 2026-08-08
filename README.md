@@ -31,11 +31,14 @@ priority. Startup registration or listening failures uniformly shut down, abort,
 await started tasks, release the listener, and retain the in-process root error source.
 
 The core planner has a total deterministic ordering and the manifest package contract
-requires portable filenames. Current local counts are 16 core contracts, 15 service
-library tests, 12 real-process contract tests, and 43 workspace tests. Commits
-`4d63ec7`, `e1a546d`, `0113614`, and `bd0c103` carry these Foundation fixes; their
-integrated review package records PASS. Windows runtime signal behavior was not run
-locally.
+requires portable filenames. Final local verification reports 51 workspace tests:
+20 core contracts (12 manifest + 8 planner), 19 service library tests, and 12
+real-process contract tests. Earlier evidence commits `4d63ec7`, `e1a546d`,
+`0113614`, and `bd0c103` remain relevant; final corrective commits are `93cf903`
+(Service readiness/shutdown serialization), `622d48b` (portable artifact identities),
+and `bb67687` (server-first simultaneous-ready handling and untracking the internal
+report). This reuses the final reviewer's 51/51 local evidence. Windows runtime signal
+behavior was not executed locally.
 
 The repository contains a locked three-OS GitHub Actions gate for Linux, macOS, and
 Windows, but it has not been pushed and no remote run is claimed here. Local macOS/arm64
@@ -43,6 +46,7 @@ verification uses an external `/tmp/nativeinfer-integrated-fix-*` Cargo target d
 because this workspace's parent path
 contains `:`, which can break Cargo runtime-loader lookup when build artifacts live
 under the repository path.
+The three-OS CI gate has not been observed green.
 
 ## Why NativeInfer
 
