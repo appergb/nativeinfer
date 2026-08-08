@@ -25,6 +25,10 @@ This is a planning target, not completed cross-platform certification, release
 readiness, or evidence of backend or hardware functionality. Linux's CI/experimental
 designation is not an assertion of release certification.
 
+The initial minimum OS planning baseline is recorded separately in
+[ADR 0003](0003-initial-minimum-os-baseline.md). It does not change Matrix A or
+establish verified platform support.
+
 ## Consequences
 
 - Planning and release work can refer to one recorded target tier without duplicating
@@ -36,7 +40,7 @@ designation is not an assertion of release certification.
 
 ## Deferred
 
-- Minimum OS versions and certification devices.
+- Certification devices and memory classes.
 - The exact CPU-only support promise.
 - Backend selection, including the Windows WinML-versus-ONNX Runtime decision.
 - Remote CI results.

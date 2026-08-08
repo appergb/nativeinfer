@@ -85,10 +85,11 @@ See [ADR 0001](adr/0001-standalone-service-boundary.md).
   crates marked `publish = false`, but implementation contributions, binary
   distribution, and an open-source release remain gated on the owner's license and
   contribution-policy decision.
-- The owner-approved initial support tier is recorded in
-  [ADR 0002](adr/0002-launch-support-tiers.md); ASR latency/quality targets, artifact
-  signing ownership, and the official distribution channel remain unresolved product
-  decisions.
+- The owner-approved initial support tier and planning minimum OS baseline are
+  recorded in [ADR 0002](adr/0002-launch-support-tiers.md) and
+  [ADR 0003](adr/0003-initial-minimum-os-baseline.md). The baseline is not verified
+  platform support; ASR latency/quality targets, artifact signing ownership, and the
+  official distribution channel remain unresolved product decisions.
 
 ## Core Modules and Dependency Rules
 

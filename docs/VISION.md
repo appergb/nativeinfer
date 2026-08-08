@@ -131,7 +131,8 @@ NativeInfer succeeds when:
 ## Governance Decisions Still Required
 
 Before implementation distribution begins, the project must select its own open-source
-license, apply the target tier in [ADR 0002](adr/0002-launch-support-tiers.md) while
-defining minimum OS versions and certification devices, publish a dependency license
-policy, and decide whether official releases will be signed with GitHub artifact
-attestations, Sigstore, or another verifiable mechanism.
+license, apply the target tier in [ADR 0002](adr/0002-launch-support-tiers.md) and
+the planning minimum OS baseline in [ADR 0003](adr/0003-initial-minimum-os-baseline.md),
+define certification devices, publish a dependency license policy, and decide whether
+official releases will be signed with GitHub artifact attestations, Sigstore, or
+another verifiable mechanism.
