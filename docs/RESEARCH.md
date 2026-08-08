@@ -9,9 +9,9 @@ Local inference already has strong kernels and model implementations. The missin
 - [MLX](https://github.com/ml-explore/mlx) provides lazy computation, dynamic graphs, CPU/GPU execution, and unified memory. Its current installation guidance also lists Linux CPU and CUDA packages, so it is no longer useful to describe MLX as strictly macOS-only. Apple Silicon remains its clearest first target for NativeInfer.
 - [ONNX Runtime execution providers](https://onnxruntime.ai/docs/execution-providers/) give one API over CPU, CUDA, TensorRT, DirectML, OpenVINO, QNN, and other accelerators. Provider priority and partial graph assignment fit NativeInfer's fallback model.
 - Microsoft's [DirectML provider documentation](https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html) now says DirectML is in sustained engineering and points new Windows development toward WinML. The Windows spike must compare WinML with a directly packaged DirectML provider rather than treating the older choice as settled.
-- [llama.cpp](https://github.com/ggml-org/llama.cpp) provides portable quantized CPU/GPU inference, prebuilt binaries, direct Hugging Face downloads, and an OpenAI-compatible server. Its [multimodal documentation](https://github.com/ggml-org/llama.cpp/blob/master/docs/multimodal.md) lists Qwen3-ASR GGUF models while warning that audio support is experimental.
-- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) covers offline speech tasks on desktop, mobile, embedded, and NPU targets. Its releases now include Qwen3-ASR support and Rust examples, making it both a Windows candidate and a portable speech fallback.
-- [OminiX-MLX](https://github.com/OminiX-ai/OminiX-MLX) offers Rust crates for LLM, VLM, ASR, TTS, and OCR on MLX. Contrary to the older Chinese draft, its current repository also documents an `ominix-api` server with OpenAI-compatible ASR and TTS routes. Reuse that server where its contracts fit; do not assume NativeInfer must recreate every endpoint.
+- [llama.cpp](https://github.com/ggml-org/llama.cpp) provides portable quantized CPU/GPU inference, prebuilt binaries, direct Hugging Face downloads, and an OpenAI-compatible server. Snapshot [`69bf6437914596fbbc4caf09a7ac16f2acdd1a94`](https://github.com/ggml-org/llama.cpp/blob/69bf6437914596fbbc4caf09a7ac16f2acdd1a94/docs/multimodal.md) lists Qwen3-ASR models; its [`libmtmd` documentation](https://github.com/ggml-org/llama.cpp/blob/69bf6437914596fbbc4caf09a7ac16f2acdd1a94/tools/mtmd/README.md) says `libmtmd` remains in heavy development with expected breaking changes. That is the observed stability boundary, not a NativeInfer support claim.
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) snapshot [`142807252687d81b40d6315f23470a1512a00de3`](https://github.com/k2-fsa/sherpa-onnx/blob/142807252687d81b40d6315f23470a1512a00de3/rust-api-examples/examples/qwen3_asr.rs), observed as `v1.13.4`, covers offline speech tasks on desktop, mobile, embedded, and NPU targets. Its Qwen3-ASR Rust example uses `OfflineRecognizer`; the [VAD example](https://github.com/k2-fsa/sherpa-onnx/blob/142807252687d81b40d6315f23470a1512a00de3/rust-api-examples/examples/qwen3_asr_simulate_streaming_microphone.rs) simulates streaming by repeated offline recognition. It is a candidate, not a proven genuine streaming path.
+- [OminiX-MLX](https://github.com/OminiX-ai/OminiX-MLX) snapshot [`31854a53f3e19a407f17b6f6825654449860b7e6`](https://github.com/OminiX-ai/OminiX-MLX/tree/31854a53f3e19a407f17b6f6825654449860b7e6) contains `qwen3-asr-mlx` 1.0.0 and reports `MIT OR Apache-2.0`. Its [root Cargo workspace](https://github.com/OminiX-ai/OminiX-MLX/blob/31854a53f3e19a407f17b6f6825654449860b7e6/Cargo.toml) does not contain the README-claimed `ominix-api` source/member, so API reuse is unverified. Its [model implementation](https://github.com/OminiX-ai/OminiX-MLX/blob/31854a53f3e19a407f17b6f6825654449860b7e6/qwen3-asr-mlx/src/model.rs) performs offline transcription and independently chunks audio longer than 30 seconds; no incremental partial/timestamp API was verified.
 
 Performance numbers in upstream READMEs are leads for reproduction, not NativeInfer claims. Benchmark the exact revision, machine, model, input, and quantization before using any result in product decisions.
 
@@ -27,7 +27,7 @@ The [OpenAI transcription API](https://developers.openai.com/api/reference/resou
 
 | Project | NativeInfer use | Preferred integration | License reported by GitHub |
 |---|---|---|---|
-| [OminiX-MLX](https://github.com/OminiX-ai/OminiX-MLX) | MLX model families and possibly API code | Direct crate dependency; evaluate server reuse | Apache-2.0 |
+| [OminiX-MLX](https://github.com/OminiX-ai/OminiX-MLX) | MLX model families; API reuse is unverified at the dated snapshot | Direct crate dependency; do not assume an API source/member exists | MIT OR Apache-2.0 |
 | [mlx-rs](https://github.com/oxiglade/mlx-rs) | Safe Rust MLX bindings | Direct crate dependency | Apache-2.0 (repository also documents dual licensing) |
 | [MLX](https://github.com/ml-explore/mlx) | Apple Silicon kernels and runtime | Official/prebuilt library, then source build if required | MIT |
 | [MLX C API](https://github.com/ml-explore/mlx-c) | Binding layer used by MLX integrations | Build-time dependency or official artifact | MIT |
@@ -45,16 +45,16 @@ The first validation targets are:
 
 - `mlx-community/Qwen3-ASR-0.6B-8bit` for the smaller Apple Silicon package;
 - `mlx-community/Qwen3-ASR-1.7B-8bit` for the higher-capacity Apple Silicon package;
-- official `k2-fsa` Qwen3-ASR INT8 release artifacts for ONNX/sherpa validation;
+- [k2 Qwen3-ASR ONNX packages](https://k2-fsa.github.io/sherpa/onnx/qwen3-asr/pretrained.html) for sherpa validation, treated as derived conversion artifacts rather than an official Qwen model distribution; each artifact needs provenance, license, and hash review;
 - official or ggml-org Qwen3-ASR GGUF artifacts for the llama.cpp comparison path.
 
-The [Qwen3-ASR documentation](https://huggingface.co/docs/transformers/main/model_doc/qwen3_asr) lists 30 supported languages for the 0.6B and 1.7B families and a separate forced-aligner model. Language support, timestamp behavior, and long-audio quality need NativeInfer-owned test fixtures before they become release claims.
+The [Qwen3-ASR project](https://github.com/QwenLM/Qwen3-ASR) claims 52 languages/dialects. This is an upstream claim requiring NativeInfer fixtures; it is not NativeInfer language support. Language behavior, timestamp behavior, and long-audio quality need NativeInfer-owned test fixtures before they become release claims.
 
 ## Changes Since the Original Draft
 
-The Chinese source document named MLX v0.30.1 and sherpa-onnx v1.13.2. At this research date, upstream release pages show [MLX v0.32.0](https://github.com/ml-explore/mlx/releases) and [sherpa-onnx v1.13.3](https://github.com/k2-fsa/sherpa-onnx/releases). These are evidence that the integration surface is moving, not automatic pin recommendations.
+The Chinese source document named MLX v0.30.1 and sherpa-onnx v1.13.2. At this research date, upstream release pages show [MLX v0.32.0](https://github.com/ml-explore/mlx/releases), while the rechecked sherpa-onnx snapshot is `v1.13.4` at [`142807252687d81b40d6315f23470a1512a00de3`](https://github.com/k2-fsa/sherpa-onnx/tree/142807252687d81b40d6315f23470a1512a00de3). These are dated evidence of upstream churn, not automatic pin recommendations.
 
-The original draft also said OminiX lacked its documented API server; the current repository now shows the server and its routes. The implementation spike must inspect the actual crate and history instead of carrying that gap forward.
+The original draft's API-server claim cannot be carried forward: the rechecked OminiX tree contains no `ominix-api` source/member in its root workspace. API reuse is unverified and must be rechecked at the exact selected revision.
 
 ## Name Decision
 
@@ -67,5 +67,5 @@ The original draft also said OminiX lacked its documented API server; the curren
 3. Make CPU a continuously tested provider in every package family.
 4. Separate model artifacts from executable runtime bundles and verify both.
 5. Validate Windows around current WinML direction before locking packaging.
-6. Reuse OminiX's now-present API implementation where possible, but keep NativeInfer contracts backend-neutral.
+6. Evaluate OminiX model crates at an immutable revision; treat API reuse as unverified and keep NativeInfer contracts backend-neutral.
 7. Ship ASR as a complete vertical slice before generalizing to every modality.

@@ -103,8 +103,8 @@ Each family needs manifest metadata, a maintained backend adapter, API conforman
 | Risk or decision | Why it matters | Next action |
 |---|---|---|
 | WinML versus DirectML packaging | DirectML is maintained but no longer Microsoft's primary new-development path | Benchmark and package both in Milestone 1; record an ADR. |
-| OminiX API reuse | It may reduce work but could couple contracts to one backend | Inspect crate boundaries and adopt only backend-neutral pieces. |
-| True streaming ASR | Chunked non-streaming output may not meet live-caption latency | Define latency targets and compare sherpa streaming, chunking, and the legacy engine. |
+| OminiX API reuse | Snapshot [`31854a53f3e19a407f17b6f6825654449860b7e6`](https://github.com/OminiX-ai/OminiX-MLX/blob/31854a53f3e19a407f17b6f6825654449860b7e6/Cargo.toml) has no `ominix-api` source/member, so API reuse is unverified | Inspect the exact selected tree; adopt only backend-neutral pieces if an API source is verified. |
+| True streaming ASR | [OminiX](https://github.com/OminiX-ai/OminiX-MLX/blob/31854a53f3e19a407f17b6f6825654449860b7e6/qwen3-asr-mlx/src/model.rs) chunks offline transcription and the observed sherpa Qwen3 `OfflineRecognizer` [VAD example](https://github.com/k2-fsa/sherpa-onnx/blob/142807252687d81b40d6315f23470a1512a00de3/rust-api-examples/examples/qwen3_asr_simulate_streaming_microphone.rs) simulates streaming by repeated offline recognition | Define latency targets and compare a verified genuine-streaming implementation with chunked/offline paths and the legacy engine. |
 | Memory prediction | File size alone underestimates caches and temporary buffers | Start conservative, measure actual peaks, and maintain per-device profiles. |
 | Native dependency crashes | A library crash can terminate the host app | Validate process isolation and restart budgets. |
 | Runtime bundle size | CUDA and execution-provider variants can be very large | Split bundles by hardware and download on demand. |

@@ -296,25 +296,25 @@ Initial candidates are ONNX Runtime and llama.cpp with CPU and justified CUDA va
 
 ### Speech-specific path
 
-sherpa-onnx already spans desktop, mobile, embedded, and several accelerator targets and now includes Qwen3-ASR support and Rust examples. It is a strong Windows or CPU path and may also solve genuine streaming use cases that chunked OminiX ASR does not.
+sherpa-onnx snapshot [`142807252687d81b40d6315f23470a1512a00de3`](https://github.com/k2-fsa/sherpa-onnx/blob/142807252687d81b40d6315f23470a1512a00de3/rust-api-examples/examples/qwen3_asr.rs), observed as `v1.13.4`, spans desktop, mobile, embedded, and several accelerator targets and includes Qwen3-ASR Rust examples. Its Qwen3-ASR path uses `OfflineRecognizer`; the [VAD example](https://github.com/k2-fsa/sherpa-onnx/blob/142807252687d81b40d6315f23470a1512a00de3/rust-api-examples/examples/qwen3_asr_simulate_streaming_microphone.rs) simulates streaming by repeated offline recognition. It is a Windows or CPU candidate, not a proven genuine streaming path.
 
 ### GGUF path
 
-llama.cpp offers broad GGUF and quantized CPU/GPU support, prebuilt distribution, and an OpenAI-compatible server. Its current multimodal documentation lists Qwen3-ASR but calls audio support experimental. Treat it as a comparison and portable path until quality and stability are reproduced.
+llama.cpp offers broad GGUF and quantized CPU/GPU support, prebuilt distribution, and an OpenAI-compatible server. Snapshot [`69bf6437914596fbbc4caf09a7ac16f2acdd1a94`](https://github.com/ggml-org/llama.cpp/blob/69bf6437914596fbbc4caf09a7ac16f2acdd1a94/docs/multimodal.md) lists Qwen3-ASR models, but [`libmtmd`](https://github.com/ggml-org/llama.cpp/blob/69bf6437914596fbbc4caf09a7ac16f2acdd1a94/tools/mtmd/README.md) remains in heavy development with expected breaking changes. Treat it as a comparison and portable path until quality and stability are reproduced.
 
 ### OminiX correction
 
-The Chinese source said OminiX's documented `ominix-api` server code was missing and therefore the API had to be written from scratch. That fact became stale. The current OminiX-MLX repository documents and contains an API server with OpenAI-compatible ASR and TTS routes. Inspect and reuse suitable pieces, but do not let its MLX-specific assumptions define NativeInfer's public architecture.
+OminiX snapshot [`31854a53f3e19a407f17b6f6825654449860b7e6`](https://github.com/OminiX-ai/OminiX-MLX/tree/31854a53f3e19a407f17b6f6825654449860b7e6) contains `qwen3-asr-mlx` 1.0.0 and is `MIT OR Apache-2.0`, but its [root Cargo workspace](https://github.com/OminiX-ai/OminiX-MLX/blob/31854a53f3e19a407f17b6f6825654449860b7e6/Cargo.toml) has no README-claimed `ominix-api` source/member. API reuse is unverified. Its [Qwen3-ASR implementation](https://github.com/OminiX-ai/OminiX-MLX/blob/31854a53f3e19a407f17b6f6825654449860b7e6/qwen3-asr-mlx/src/model.rs) performs offline transcription and independently chunks audio longer than 30 seconds; no incremental partial/timestamp API was verified. Do not let any MLX-specific assumption define NativeInfer's public architecture.
 
 ### Version correction
 
-The Chinese source cited MLX v0.30.1 and sherpa-onnx v1.13.2. The 2026-08-08 research snapshot found MLX v0.32.0 and sherpa-onnx v1.13.3 on upstream release pages. These are evidence of upstream churn, not automatic dependency selections. Recheck before implementation.
+The Chinese source cited MLX v0.30.1 and sherpa-onnx v1.13.2. The 2026-08-08 research snapshot found MLX v0.32.0 and sherpa-onnx `v1.13.4` at `142807252687d81b40d6315f23470a1512a00de3`. These are evidence of upstream churn, not automatic dependency selections. Recheck before implementation.
 
 ## 10. Upstream Projects Already Identified
 
 | Project | Intended role | Initial integration direction |
 |---|---|---|
-| `OminiX-ai/OminiX-MLX` | Rust MLX model families and possible API reuse | Direct crate dependency; inspect API boundaries |
+| `OminiX-ai/OminiX-MLX` | Rust MLX model families; API reuse unverified | Direct crate dependency; inspect immutable crate/API boundaries |
 | `oxiglade/mlx-rs` | Safe Rust bindings for MLX | Direct dependency |
 | `ml-explore/mlx` | MLX kernels/runtime | Official/prebuilt library first; source build when required |
 | `ml-explore/mlx-c` | C API used by binding layers | Build-time or official artifact |
@@ -330,7 +330,7 @@ Initial model artifacts named in the source are:
 
 - `mlx-community/Qwen3-ASR-0.6B-8bit`;
 - `mlx-community/Qwen3-ASR-1.7B-8bit`;
-- official k2-fsa Qwen3-ASR INT8 release artifacts;
+- [k2 Qwen3-ASR ONNX packages](https://k2-fsa.github.io/sherpa/onnx/qwen3-asr/pretrained.html), treated as derived conversion artifacts requiring per-artifact provenance, license, and hash review rather than as an official Qwen model distribution;
 - Qwen3-ASR GGUF artifacts for the llama.cpp comparison.
 
 Upstream size and performance numbers are documented in `docs/RESEARCH.md` only as investigation leads. NativeInfer has not reproduced them.
@@ -417,7 +417,7 @@ Do not silently choose these in a future implementation:
 4. **Supported launch matrix.** Minimum macOS/Windows/Linux versions and CPU architectures remain undefined.
 5. **Windows primary runtime.** WinML versus explicit ONNX Runtime providers requires benchmarking and an ADR.
 6. **Backend isolation.** Which adapters must run out-of-process remains a spike decision.
-7. **Streaming ASR.** OminiX chunking may not satisfy live-caption latency; compare sherpa streaming and the legacy C engine.
+7. **Streaming ASR.** OminiX chunking and the observed sherpa Qwen3 offline-recognition simulation may not satisfy live-caption latency; compare a verified genuine-streaming path and the legacy C engine.
 8. **Memory model.** Preflight coefficients and safety margins require measured data.
 9. **Distribution and mirrors.** GitHub Releases, a separate manifest service, and regional mirrors have not been chosen.
 10. **Artifact trust.** Signing/attestation technology and key ownership remain undecided.
@@ -499,8 +499,8 @@ If only one section survives the next compression, preserve this:
 - Core components are API facade, registry/resolver, hardware-memory planner, package manager, runtime supervisor, and thin backend adapters.
 - Model artifacts and executable runtime bundles are independently versioned, verified, staged, atomically activated, and rollback-capable.
 - OpenAI-compatible inference routes coexist with `/nativeinfer/v1/` lifecycle and hardware-management routes.
-- Current research corrects the original draft: OminiX now has the documented API server; MLX now advertises Linux CPU/CUDA packages; DirectML is in sustained engineering and WinML must be evaluated.
-- llama.cpp Qwen3-ASR audio is currently experimental; sherpa-onnx is a strong portable/streaming candidate.
+- Current research corrects the original draft: the OminiX snapshot has no `ominix-api` source/member, so API reuse is unverified; MLX now advertises Linux CPU/CUDA packages; DirectML is in sustained engineering and WinML must be evaluated.
+- llama.cpp's observed `libmtmd` boundary is heavy development with expected breaking changes; sherpa Qwen3-ASR is an offline path whose VAD example simulates streaming by repeated offline recognition.
 - Never treat upstream performance numbers as verified NativeInfer results.
 - The repository has no license yet. Do not choose one silently; public visibility alone does not make reuse legally open-source.
 - Other open decisions include repository ownership, Windows runtime, process isolation, streaming, memory coefficients, signing, distribution, API schema, telemetry, dependency pins, and redistribution rights.

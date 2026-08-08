@@ -91,7 +91,7 @@ The supervisor owns startup deadlines, readiness checks, request cancellation, g
 | Windows | ONNX Runtime through WinML or selected execution providers | sherpa-onnx, llama.cpp, CPU | DirectML remains supported but is in sustained engineering; compare WinML before committing to a packaging contract. |
 | Linux | ONNX Runtime, llama.cpp, CUDA-capable packages where justified | CPU | MLX now advertises Linux CPU and CUDA packages, but NativeInfer should benchmark maturity before choosing it as a primary path. |
 | Speech-specific | sherpa-onnx | MLX/OminiX, llama.cpp | Strong portability and language bindings make it useful for ASR/TTS and fallback. |
-| Portable GGUF | llama.cpp | CPU or platform GPU offload | Broad model/quantization coverage; Qwen3-ASR audio support is currently documented as experimental. |
+| Portable GGUF | llama.cpp | CPU or platform GPU offload | Snapshot [`69bf6437914596fbbc4caf09a7ac16f2acdd1a94`](https://github.com/ggml-org/llama.cpp/blob/69bf6437914596fbbc4caf09a7ac16f2acdd1a94/docs/multimodal.md) lists Qwen3-ASR models; [`libmtmd`](https://github.com/ggml-org/llama.cpp/blob/69bf6437914596fbbc4caf09a7ac16f2acdd1a94/tools/mtmd/README.md) remains in heavy development with expected breaking changes. |
 
 Backends implement a narrow trait family: capability probe, model validation, load, infer/stream, cancel, metrics, and unload. NativeInfer should not force unlike modalities into one giant request structure; common lifecycle contracts can coexist with modality-specific inference types.
 
@@ -147,9 +147,9 @@ Expose structured events for planning, download, verification, load, warmup, inf
 
 ## Architecture Questions for the Spike
 
-1. Can OminiX crates and its API server be reused directly without coupling the control plane to MLX-only assumptions?
+1. Can OminiX model crates be reused without coupling the control plane to MLX-only assumptions? API reuse is unverified because snapshot [`31854a53f3e19a407f17b6f6825654449860b7e6`](https://github.com/OminiX-ai/OminiX-MLX/blob/31854a53f3e19a407f17b6f6825654449860b7e6/Cargo.toml) contains no `ominix-api` source/member.
 2. Is a process boundary required for every backend, or only native runtimes with crash risk?
 3. Should Windows use WinML's dynamic provider selection or package explicit ONNX Runtime execution-provider variants?
 4. How accurately can preflight memory be estimated before backend load?
-5. Which ASR path can provide genuine low-latency streaming, not only chunked non-streaming transcription?
+5. Which ASR path can provide genuine low-latency streaming, not only chunked non-streaming transcription? [OminiX's observed Qwen3-ASR path](https://github.com/OminiX-ai/OminiX-MLX/blob/31854a53f3e19a407f17b6f6825654449860b7e6/qwen3-asr-mlx/src/model.rs) is offline and chunks audio longer than 30 seconds; sherpa's observed Qwen3-ASR `OfflineRecognizer` [VAD example](https://github.com/k2-fsa/sherpa-onnx/blob/142807252687d81b40d6315f23470a1512a00de3/rust-api-examples/examples/qwen3_asr_simulate_streaming_microphone.rs) simulates streaming by repeated offline recognition, so neither is proven genuine streaming.
 6. Which artifacts can legally be redistributed in prebuilt runtime bundles?
