@@ -1,0 +1,22 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+*.log
+
+# Rust build output
+target/
+
+# Downloaded model and runtime artifacts
+models/
+runtimes/
+cache/
+*.gguf
+*.onnx
+*.safetensors
+
+# Local editor and profiling state
+.idea/
+.vscode/
+*.profraw
+*.trace
