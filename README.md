@@ -19,15 +19,28 @@ The first consumer is the OpenLess desktop app. OpenLess launches NativeInfer as
 
 `nativeinfer serve --bind <loopback-address> --data-dir <path>` accepts loopback
 addresses only. On successful startup it emits exactly one versioned readiness JSON
-record to stdout; normal service logs and errors use stderr. The initial HTTP/1-only
-listener exposes only `GET /nativeinfer/v1/health`, which returns its versioned ready
-status. The listener applies a two-second HTTP header/idle deadline and a two-second
-post-signal graceful-draining deadline. The real-process suite currently contains ten
-process contract tests, including a persistent-connection header-deadline regression.
+record to stdout only after its signal-registration barrier completes and the maintained
+server is actually listening and active; the launcher then immediately confirms health.
+Pre-ready shutdown emits no readiness. Normal service logs and errors use stderr.
+The initial HTTP/1-only listener exposes only `GET /nativeinfer/v1/health`, which
+returns its versioned ready status. The listener applies a two-second HTTP header/idle
+deadline and a two-second post-signal graceful-draining deadline.
+`MAX_ACTIVE_CONNECTIONS = 32` is a hard accepted-stream cap: a permit is acquired
+before `accept`, and dropping the stream releases it; it does not give health traffic
+priority. Startup registration or listening failures uniformly shut down, abort, and
+await started tasks, release the listener, and retain the in-process root error source.
+
+The core planner has a total deterministic ordering and the manifest package contract
+requires portable filenames. Current local counts are 16 core contracts, 15 service
+library tests, 12 real-process contract tests, and 43 workspace tests. Commits
+`4d63ec7`, `e1a546d`, `0113614`, and `bd0c103` carry these Foundation fixes; their
+integrated review package records PASS. Windows runtime signal behavior was not run
+locally.
 
 The repository contains a locked three-OS GitHub Actions gate for Linux, macOS, and
-Windows, but no remote run is claimed here. Local verification uses an external
-`/tmp/nativeinfer-task4-*` Cargo target directory because this workspace's parent path
+Windows, but it has not been pushed and no remote run is claimed here. Local macOS/arm64
+verification uses an external `/tmp/nativeinfer-integrated-fix-*` Cargo target directory
+because this workspace's parent path
 contains `:`, which can break Cargo runtime-loader lookup when build artifacts live
 under the repository path.
 

@@ -43,24 +43,36 @@ The current Foundation has only `nativeinfer-core` and `nativeinfer-service`. It
 backend-neutral local process foundation, not an inference implementation: there is
 no backend, transcription endpoint, public Rust SDK, quality fixture, hardware matrix,
 OpenLess integration, release license, or external DeepSeek V4 Flash 0731 validation.
+Core planner selection has a total deterministic ordering, and the manifest package
+contract requires portable filenames.
 
 The launcher contract is loopback-only. Successful `serve` emits one versioned
-readiness JSON record as its only normal stdout record; normal service logs and errors
-use stderr. Its HTTP/1-only listener has only the versioned health route, with a
-two-second header/idle deadline and a two-second post-signal drain deadline.
-`axum-server 0.8.0` and `hyper-util 0.1.20` were adopted during Task 3 security
-reverification as maintained connection-lifecycle adapters. The service now has ten
-real-process contract tests, including a same-connection keep-alive incomplete-header
-deadline regression.
+readiness JSON record as its only normal stdout record, but only after the
+signal-registration barrier completes and the maintained server is actually listening
+and active; the launcher then immediately confirms health. A pre-ready shutdown emits no
+readiness. Normal service logs and errors use stderr. Its HTTP/1-only listener has
+only the versioned health route, with a two-second header/idle deadline and a
+two-second post-signal drain deadline. `MAX_ACTIVE_CONNECTIONS = 32` is a hard
+accepted-stream cap: it obtains a permit before `accept`, and dropping the stream
+releases its permit; it does not prioritize health traffic. Startup registration or listening errors
+uniformly shut down, abort, and await started tasks, release the listener, and retain
+the in-process root error source. `axum-server 0.8.0` and `hyper-util 0.1.20` were
+adopted during Task 3 security reverification as maintained connection-lifecycle
+adapters. Current local counts are 16 core contracts, 15 service library tests, 12
+real-process contract tests, and 43 workspace tests. Commits `4d63ec7`, `e1a546d`,
+`0113614`, and `bd0c103` carry the final Foundation fixes; their integrated review
+package is PASS.
+Windows runtime signal behavior was not executed locally.
 
 All Foundation evidence remains local macOS/arm64 evidence. The locked Linux/macOS/
-Windows GitHub Actions gate is defined but no remote matrix result has been observed;
-do not mark the roadmap or Foundation cross-platform verified or complete. Local Cargo
-commands must use an external `/tmp/nativeinfer-task4-*` `CARGO_TARGET_DIR`, because
+Windows GitHub Actions gate is defined but has not been pushed and no remote matrix
+result has been observed; do not mark the roadmap or Foundation cross-platform verified
+or complete. Local Cargo commands must use an external
+`/tmp/nativeinfer-integrated-fix-*` `CARGO_TARGET_DIR`, because
 the parent workspace path contains `:` and can break Cargo runtime-loader lookup when
-artifacts live under the repository path. Task 4's exact local commands and results
-are recorded in its Module Implementation Report; independent Validator and Rust
-Reviewer outcomes are Coordinator-owned and pending after the Task 4 commit.
+artifacts live under the repository path. The former `/tmp/nativeinfer-task4-*` path
+is historical Task 4 evidence only. The current integrated evidence uses the
+`nativeinfer-integrated-fix-*` prefix.
 
 ## 3. How This Repository Was Created
 

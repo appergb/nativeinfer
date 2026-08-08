@@ -46,19 +46,32 @@ See [ADR 0001](adr/0001-standalone-service-boundary.md).
 
 ## Current State
 
-- Phase 1 Foundation is locally implemented and locally verified: the Cargo workspace
-  contains `nativeinfer-core` and `nativeinfer-service`, immutable manifest contracts,
-  deterministic plan selection, a loopback-only CLI process, versioned readiness, and
-  the HTTP/1-only `GET /nativeinfer/v1/health` route.
+- The locally implemented Foundation has `nativeinfer-core` and
+  `nativeinfer-service`. Core manifest validation enforces portable filenames,
+  and its planner has a total deterministic ordering. The service is a loopback-only
+  CLI process with versioned readiness and the HTTP/1-only
+  `GET /nativeinfer/v1/health` route.
 - `axum-server 0.8.0` and `hyper-util 0.1.20` are the Task 3 security-reverification
-  connection-lifecycle adapters. The listener has a two-second header/idle deadline
-  and a two-second post-signal graceful-drain deadline. Ten real-process tests cover
-  the current launcher contract, including the keep-alive header deadline.
+  connection-lifecycle adapters. The listener has a two-second header/idle deadline,
+  a two-second post-signal graceful-drain deadline, and
+  `MAX_ACTIVE_CONNECTIONS = 32` as a hard accepted-stream cap: it acquires a permit
+  before `accept`; dropping the stream releases its permit. This is not a
+  health-priority mechanism.
+- Readiness is emitted only after the signal-registration barrier has completed and the
+  maintained server is actually listening and active; the launcher then immediately
+  confirms health. A pre-ready shutdown emits no readiness. Startup registration or
+  listening errors uniformly shut down, abort, and await started tasks, release the
+  listener, and preserve the in-process root error source.
+- Local test counts are 16 core contracts, 15 service library tests, 12 real-process
+  contract tests, and 43 workspace tests. This state is represented by commits
+  `4d63ec7`, `e1a546d`, `0113614`, and `bd0c103`; their integrated review package is
+  PASS.
+  Windows runtime signal behavior was not executed locally.
 - This is local macOS/arm64 evidence only. The locked three-OS CI definition exists,
   but no Linux, macOS, and Windows matrix run has been observed green; Phase 1 and no
   roadmap milestone are therefore not complete or cross-platform verified.
-- Local Cargo verification uses external `/tmp/nativeinfer-task4-*` target directories
-  because the parent workspace path contains `:`, which can break Cargo runtime-loader
+- Local Cargo verification uses external `/tmp/nativeinfer-integrated-fix-*` target
+  directories because the parent workspace path contains `:`, which can break Cargo runtime-loader
   lookup when artifacts are placed below this repository.
 - There is no inference backend, transcription endpoint, public Rust SDK, runtime
   bundle, benchmark, quality fixture, hardware matrix, OpenLess integration, or
