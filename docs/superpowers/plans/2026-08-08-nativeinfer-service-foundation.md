@@ -12,7 +12,9 @@
 
 - ADR 0001 is binding: NativeInfer is a standalone child service; OpenLess owns process launch and client adaptation.
 - Use Rust 1.96.0 with edition 2024 and Cargo resolver 3.
-- Set every crate to `publish = false` until the project owner selects a license.
+- Keep every crate `publish = false`: [ADR 0006](../../adr/0006-license-contribution-policy.md)
+  selects Apache-2.0/DCO 1.1/no CLA but remains inactive pending factual rights
+  confirmation and operational activation; selection does not authorize publishing.
 - Add no inference backend, download, archive, or persistence dependency.
 - Accept IPv4 `127.0.0.0/8` and IPv6 `::1` listeners only; reject every non-loopback address.
 - Emit exactly one readiness JSON line to stdout after binding; write logs and errors only to stderr.
