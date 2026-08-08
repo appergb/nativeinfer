@@ -2,6 +2,7 @@ use std::{
     future::Future,
     io::Write as _,
     pin::Pin,
+    sync::{Arc, Mutex},
     task::{Context, Poll},
 };
 
@@ -141,6 +142,79 @@ enum StartupGate {
     Shutdown,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ReadinessShutdownState {
+    Pending,
+    ReadyCommitted,
+    ShutdownReserved,
+    Shutdown,
+}
+
+/// Serializes the externally visible readiness commit with signal-driven shutdown.
+///
+/// A shutdown reservation wins over a readiness commit which has not yet entered the
+/// critical section. Once readiness enters the critical section, its complete
+/// write/newline/flush callback runs before a shutdown transition can complete.
+#[derive(Clone, Debug)]
+struct ReadinessShutdownCoordinator {
+    state: Arc<Mutex<ReadinessShutdownState>>,
+}
+
+impl ReadinessShutdownCoordinator {
+    fn new() -> Self {
+        Self {
+            state: Arc::new(Mutex::new(ReadinessShutdownState::Pending)),
+        }
+    }
+
+    fn reserve_shutdown_transition(&self) -> std::io::Result<()> {
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| std::io::Error::other("server startup coordination failed"))?;
+        *state = ReadinessShutdownState::ShutdownReserved;
+        Ok(())
+    }
+
+    fn finish_shutdown_transition(&self) -> std::io::Result<()> {
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| std::io::Error::other("server startup coordination failed"))?;
+        *state = ReadinessShutdownState::Shutdown;
+        Ok(())
+    }
+
+    fn transition_to_shutdown(&self) -> std::io::Result<()> {
+        self.reserve_shutdown_transition()?;
+        self.finish_shutdown_transition()
+    }
+
+    fn commit_readiness<R>(&self, write_ready: R) -> Result<StartupGate, ServiceError>
+    where
+        R: FnOnce() -> Result<(), ServiceError>,
+    {
+        let mut state = self.state.lock().map_err(|_| ServiceError::RuntimeFailed {
+            source: std::io::Error::other("server startup coordination failed"),
+        })?;
+        if matches!(
+            *state,
+            ReadinessShutdownState::ShutdownReserved | ReadinessShutdownState::Shutdown
+        ) {
+            return Ok(StartupGate::Shutdown);
+        }
+
+        write_ready()?;
+        *state = ReadinessShutdownState::ReadyCommitted;
+        Ok(StartupGate::Active)
+    }
+}
+
+struct ShutdownSignal {
+    receiver: oneshot::Receiver<()>,
+    coordinator: ReadinessShutdownCoordinator,
+}
+
 async fn wait_for_startup_gates<L>(
     registration: oneshot::Receiver<std::io::Result<()>>,
     listening: L,
@@ -200,12 +274,20 @@ where
     .await
 }
 
-fn request_shutdown(handle: &axum_server::Handle<LimitedAddress>, shutdown: oneshot::Sender<()>) {
+fn request_shutdown(
+    handle: &axum_server::Handle<LimitedAddress>,
+    shutdown: oneshot::Sender<()>,
+    coordinator: &ReadinessShutdownCoordinator,
+) {
+    let _ = coordinator.transition_to_shutdown();
     let _ = shutdown.send(());
     handle.graceful_shutdown(Some(POST_SIGNAL_DRAIN_DEADLINE));
 }
 
-fn start_signal_task(handle: axum_server::Handle<LimitedAddress>) -> std::io::Result<SignalTask> {
+fn start_signal_task(
+    handle: axum_server::Handle<LimitedAddress>,
+    coordinator: ReadinessShutdownCoordinator,
+) -> std::io::Result<SignalTask> {
     let (registration_sender, registration_receiver) = oneshot::channel();
     let (shutdown_sender, shutdown_receiver) = oneshot::channel();
 
@@ -220,7 +302,7 @@ fn start_signal_task(handle: axum_server::Handle<LimitedAddress>) -> std::io::Re
             match poll_signal_registration(ctrl_c.as_mut()).await {
                 Ok(InitialSignalPoll::Received) => {
                     let _ = registration_sender.send(Ok(()));
-                    request_shutdown(&handle, shutdown_sender);
+                    request_shutdown(&handle, shutdown_sender, &coordinator);
                 }
                 Ok(InitialSignalPoll::Registered) => {
                     let _ = registration_sender.send(Ok(()));
@@ -230,10 +312,10 @@ fn start_signal_task(handle: axum_server::Handle<LimitedAddress>) -> std::io::Re
                         _ = terminate.recv() => true,
                     };
                     if ctrl_c_received {
-                        request_shutdown(&handle, shutdown_sender);
+                        request_shutdown(&handle, shutdown_sender, &coordinator);
                     } else {
                         terminate.recv().await;
-                        request_shutdown(&handle, shutdown_sender);
+                        request_shutdown(&handle, shutdown_sender, &coordinator);
                     }
                 }
                 Err(error) => {
@@ -252,12 +334,12 @@ fn start_signal_task(handle: axum_server::Handle<LimitedAddress>) -> std::io::Re
             match poll_signal_registration(ctrl_c.as_mut()).await {
                 Ok(InitialSignalPoll::Received) => {
                     let _ = registration_sender.send(Ok(()));
-                    request_shutdown(&handle, shutdown_sender);
+                    request_shutdown(&handle, shutdown_sender, &coordinator);
                 }
                 Ok(InitialSignalPoll::Registered) => {
                     let _ = registration_sender.send(Ok(()));
                     if ctrl_c.await.is_ok() {
-                        request_shutdown(&handle, shutdown_sender);
+                        request_shutdown(&handle, shutdown_sender, &coordinator);
                     }
                 }
                 Err(error) => {
@@ -301,7 +383,7 @@ async fn serve_started<L, R>(
     mut server_task: tokio::task::JoinHandle<std::io::Result<()>>,
     mut signal_task: tokio::task::JoinHandle<()>,
     registration: oneshot::Receiver<std::io::Result<()>>,
-    mut shutdown: oneshot::Receiver<()>,
+    mut shutdown: ShutdownSignal,
     listening: L,
     write_ready: R,
 ) -> Result<(), ServiceError>
@@ -310,7 +392,7 @@ where
     R: FnOnce() -> Result<(), ServiceError>,
 {
     let startup = {
-        let startup = wait_for_startup_gates(registration, listening, &mut shutdown);
+        let startup = wait_for_startup_gates(registration, listening, &mut shutdown.receiver);
         tokio::pin!(startup);
         tokio::select! {
             result = &mut server_task => {
@@ -332,14 +414,11 @@ where
 
     let startup = match startup {
         StartupGate::Shutdown => StartupGate::Shutdown,
-        StartupGate::Active => match shutdown.try_recv() {
-            Ok(()) => StartupGate::Shutdown,
-            Err(oneshot::error::TryRecvError::Empty) => StartupGate::Active,
-            Err(oneshot::error::TryRecvError::Closed) => {
+        StartupGate::Active => match shutdown.coordinator.commit_readiness(write_ready) {
+            Ok(startup) => startup,
+            Err(error) => {
                 cleanup_started_tasks(&handle, &mut server_task, &mut signal_task).await;
-                return Err(ServiceError::RuntimeFailed {
-                    source: std::io::Error::other("signal task ended after startup"),
-                });
+                return Err(error);
             }
         },
     };
@@ -350,12 +429,20 @@ where
         return result;
     }
 
-    if let Err(error) = write_ready() {
-        cleanup_started_tasks(&handle, &mut server_task, &mut signal_task).await;
-        return Err(error);
-    }
-
-    let result = await_server(&mut server_task).await;
+    let result = tokio::select! {
+        result = &mut server_task => result
+            .map_err(|_| runtime_failed())?
+            .map_err(|source| ServiceError::RuntimeFailed { source }),
+        shutdown_result = &mut shutdown.receiver => match shutdown_result {
+            Ok(()) => await_server(&mut server_task).await,
+            Err(_) => {
+                cleanup_started_tasks(&handle, &mut server_task, &mut signal_task).await;
+                return Err(ServiceError::RuntimeFailed {
+                    source: std::io::Error::other("signal task ended after readiness"),
+                });
+            }
+        },
+    };
     signal_task.abort();
     let _ = signal_task.await;
 
@@ -400,8 +487,10 @@ pub async fn serve(args: ServeArgs) -> Result<(), ServiceError> {
             .keep_alive(true);
     }
     let handle = axum_server::Handle::new();
-    let (signal_task, registration, shutdown) = start_signal_task(handle.clone())
-        .map_err(|source| ServiceError::RuntimeFailed { source })?;
+    let coordinator = ReadinessShutdownCoordinator::new();
+    let (signal_task, registration, shutdown) =
+        start_signal_task(handle.clone(), coordinator.clone())
+            .map_err(|source| ServiceError::RuntimeFailed { source })?;
     let server_task = tokio::spawn(
         server
             .http1_only()
@@ -414,7 +503,10 @@ pub async fn serve(args: ServeArgs) -> Result<(), ServiceError> {
         server_task,
         signal_task,
         registration,
-        shutdown,
+        ShutdownSignal {
+            receiver: shutdown,
+            coordinator,
+        },
         async move { listening_handle.listening().await },
         || write_readiness(local_addr),
     )
@@ -718,7 +810,10 @@ mod tests {
                 server_task,
                 signal_task,
                 registration,
-                shutdown,
+                ShutdownSignal {
+                    receiver: shutdown,
+                    coordinator: ReadinessShutdownCoordinator::new(),
+                },
                 std::future::ready(Some(LimitedAddress(address))),
                 move || {
                     readiness_observer.store(true, Ordering::SeqCst);
@@ -769,7 +864,10 @@ mod tests {
                 server_task,
                 signal_task,
                 registration,
-                shutdown,
+                ShutdownSignal {
+                    receiver: shutdown,
+                    coordinator: ReadinessShutdownCoordinator::new(),
+                },
                 std::future::ready(None),
                 || Ok(()),
             ),
@@ -805,7 +903,10 @@ mod tests {
                 server_task,
                 signal_task,
                 registration,
-                shutdown,
+                ShutdownSignal {
+                    receiver: shutdown,
+                    coordinator: ReadinessShutdownCoordinator::new(),
+                },
                 std::future::pending(),
                 || Ok(()),
             ),
@@ -827,10 +928,15 @@ mod tests {
         let (registration_sender, registration) = oneshot::channel();
         let (shutdown_sender, shutdown) = oneshot::channel();
         let signal_handle = handle.clone();
+        let coordinator = ReadinessShutdownCoordinator::new();
+        let signal_coordinator = coordinator.clone();
         let signal_task = tokio::spawn(async move {
             registration_sender
                 .send(Ok(()))
                 .expect("test registration completion sends");
+            signal_coordinator
+                .transition_to_shutdown()
+                .expect("test signal transitions through the production coordinator");
             shutdown_sender
                 .send(())
                 .expect("startup gate retains the shutdown receiver until the signal is sent");
@@ -846,7 +952,10 @@ mod tests {
                 server_task,
                 signal_task,
                 registration,
-                shutdown,
+                ShutdownSignal {
+                    receiver: shutdown,
+                    coordinator,
+                },
                 std::future::ready(Some(LimitedAddress(address))),
                 move || {
                     readiness_observer.store(true, Ordering::SeqCst);
@@ -864,6 +973,162 @@ mod tests {
         );
         std::net::TcpListener::bind(address)
             .expect("pre-ready shutdown releases the loopback listener");
+    }
+
+    #[test]
+    fn shutdown_after_the_old_empty_poll_must_not_invoke_readiness_callback() {
+        let coordinator = ReadinessShutdownCoordinator::new();
+        coordinator
+            .reserve_shutdown_transition()
+            .expect("signal reserves shutdown through the production coordinator");
+        let state_lock = coordinator
+            .state
+            .lock()
+            .expect("test retains the production coordination lock");
+        let shutdown_coordinator = coordinator.clone();
+        let (queued_sender, queued_receiver) = std::sync::mpsc::channel();
+        let shutdown_task = std::thread::spawn(move || {
+            queued_sender
+                .send(())
+                .expect("test observes the queued shutdown transition before it can finish");
+            shutdown_coordinator
+                .finish_shutdown_transition()
+                .expect("signal finishes shutdown after the coordination point releases");
+        });
+
+        queued_receiver
+            .recv()
+            .expect("shutdown transition queues before readiness commits");
+        drop(state_lock);
+        shutdown_task
+            .join()
+            .expect("shutdown transition thread does not panic");
+
+        let readiness_calls = std::sync::atomic::AtomicUsize::new(0);
+        let result = coordinator
+            .commit_readiness(|| {
+                readiness_calls.fetch_add(1, Ordering::SeqCst);
+                Ok(())
+            })
+            .expect("shutdown winner does not fail readiness coordination");
+
+        assert_eq!(result, StartupGate::Shutdown);
+        assert_eq!(
+            readiness_calls.load(Ordering::SeqCst),
+            0,
+            "mutation captured: a shutdown transition queued after the old Empty poll must win before readiness commits"
+        );
+    }
+
+    #[test]
+    fn readiness_commit_finishes_write_and_flush_before_shutdown_transition() {
+        let coordinator = ReadinessShutdownCoordinator::new();
+        let (write_started_sender, write_started_receiver) = std::sync::mpsc::channel();
+        let (finish_write_sender, finish_write_receiver) = std::sync::mpsc::channel();
+        let write_finished = Arc::new(AtomicBool::new(false));
+        let readiness_coordinator = coordinator.clone();
+        let write_finished_by_readiness = Arc::clone(&write_finished);
+        let readiness_task = std::thread::spawn(move || {
+            readiness_coordinator.commit_readiness(|| {
+                write_started_sender
+                    .send(())
+                    .expect("test observes the write and flush closure while it holds the lock");
+                finish_write_receiver
+                    .recv()
+                    .expect("test releases the complete write and flush closure");
+                write_finished_by_readiness.store(true, Ordering::SeqCst);
+                Ok(())
+            })
+        });
+        write_started_receiver
+            .recv()
+            .expect("readiness write and flush closure enters the production coordinator");
+
+        let barrier = Arc::new(std::sync::Barrier::new(2));
+        let shutdown_coordinator = coordinator.clone();
+        let shutdown_barrier = Arc::clone(&barrier);
+        let write_finished_by_shutdown = Arc::clone(&write_finished);
+        let (shutdown_finished_sender, shutdown_finished_receiver) = std::sync::mpsc::channel();
+        let shutdown_task = std::thread::spawn(move || {
+            shutdown_barrier.wait();
+            let transition = shutdown_coordinator.transition_to_shutdown();
+            shutdown_finished_sender
+                .send((
+                    transition,
+                    write_finished_by_shutdown.load(Ordering::SeqCst),
+                ))
+                .expect("test observes shutdown after the transition completes");
+        });
+
+        barrier.wait();
+        finish_write_sender
+            .send(())
+            .expect("test releases readiness after shutdown begins its transition");
+        assert_eq!(
+            readiness_task
+                .join()
+                .expect("readiness thread does not panic")
+                .expect("readiness commit succeeds"),
+            StartupGate::Active
+        );
+        let (transition, write_was_finished) = shutdown_finished_receiver
+            .recv()
+            .expect("shutdown transition completes after readiness commits");
+        transition.expect("shutdown transition succeeds");
+        shutdown_task
+            .join()
+            .expect("shutdown thread does not panic");
+        assert!(
+            write_was_finished,
+            "the shutdown transition cannot complete before write, newline, and flush finish"
+        );
+    }
+
+    #[tokio::test]
+    async fn closed_signal_task_after_readiness_returns_runtime_failure_and_cleans_up() {
+        let listener =
+            std::net::TcpListener::bind("127.0.0.1:0").expect("test listener binds on loopback");
+        let (address, handle, server_task) = spawn_started_server(listener).await;
+        let (registration_sender, registration) = oneshot::channel();
+        let (shutdown_sender, shutdown) = oneshot::channel();
+        let (close_signal_sender, close_signal_receiver) = oneshot::channel();
+        let signal_task = tokio::spawn(async move {
+            registration_sender
+                .send(Ok(()))
+                .expect("test registration completion sends");
+            close_signal_receiver
+                .await
+                .expect("readiness commit releases the test signal task");
+            drop(shutdown_sender);
+        });
+
+        let error = tokio::time::timeout(
+            Duration::from_secs(1),
+            serve_started(
+                handle,
+                server_task,
+                signal_task,
+                registration,
+                ShutdownSignal {
+                    receiver: shutdown,
+                    coordinator: ReadinessShutdownCoordinator::new(),
+                },
+                std::future::ready(Some(LimitedAddress(address))),
+                move || {
+                    close_signal_sender
+                        .send(())
+                        .expect("readiness closure releases the signal task after committing");
+                    Ok(())
+                },
+            ),
+        )
+        .await
+        .expect("closed signal task must not hang")
+        .expect_err("closed signal task is a runtime failure");
+
+        assert!(matches!(error, ServiceError::RuntimeFailed { .. }));
+        std::net::TcpListener::bind(address)
+            .expect("closed signal task cleanup releases the loopback listener");
     }
 
     #[tokio::test]
@@ -884,7 +1149,10 @@ mod tests {
                 server_task,
                 signal_task,
                 registration,
-                shutdown,
+                ShutdownSignal {
+                    receiver: shutdown,
+                    coordinator: ReadinessShutdownCoordinator::new(),
+                },
                 std::future::ready(Some(LimitedAddress(address))),
                 || Err(ServiceError::ReadinessWriteFailed),
             ),
@@ -923,7 +1191,10 @@ mod tests {
                 server_task,
                 signal_task,
                 registration,
-                shutdown,
+                ShutdownSignal {
+                    receiver: shutdown,
+                    coordinator: ReadinessShutdownCoordinator::new(),
+                },
                 std::future::ready(Some(LimitedAddress(address))),
                 move || {
                     readiness_observer.store(true, Ordering::SeqCst);
