@@ -22,8 +22,10 @@ The initial planning minimum OS baseline is:
 Linux remains CI/experimental under [ADR 0002](0002-launch-support-tiers.md).
 
 **This is a planning minimum OS baseline only.** It is not verified platform
-support, hardware or device certification, selected backend evidence, a CPU-only
-promise, remote-CI evidence, or release readiness.
+support, hardware or device certification, selected backend evidence, CPU-only
+evidence, remote-CI evidence, or release readiness. The bounded CPU-only policy is
+recorded separately in [ADR 0004](0004-cpu-only-support-policy.md); that policy does
+not change this planning-only OS baseline.
 
 ## Consequences
 
@@ -37,7 +39,6 @@ promise, remote-CI evidence, or release readiness.
 
 - Windows edition and servicing/security-update policy.
 - Certification devices and memory classes.
-- The exact CPU-only support promise.
 - Backend choice, including the Windows WinML-versus-ONNX Runtime decision.
 - Remote CI results.
 - Project license, contribution terms, and model/runtime redistribution approval.

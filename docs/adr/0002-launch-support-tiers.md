@@ -29,6 +29,10 @@ The initial minimum OS planning baseline is recorded separately in
 [ADR 0003](0003-initial-minimum-os-baseline.md). It does not change Matrix A or
 establish verified platform support.
 
+The bounded CPU-only support policy is recorded separately in
+[ADR 0004](0004-cpu-only-support-policy.md). It does not change Matrix A, select a
+backend, or establish current support or release readiness.
+
 ## Consequences
 
 - Planning and release work can refer to one recorded target tier without duplicating
@@ -41,7 +45,6 @@ establish verified platform support.
 ## Deferred
 
 - Certification devices and memory classes.
-- The exact CPU-only support promise.
 - Backend selection, including the Windows WinML-versus-ONNX Runtime decision.
 - Remote CI results.
 - Project license, contribution terms, and model/runtime redistribution approval.

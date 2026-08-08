@@ -90,6 +90,12 @@ See [ADR 0001](adr/0001-standalone-service-boundary.md).
   [ADR 0003](adr/0003-initial-minimum-os-baseline.md). The baseline is not verified
   platform support; ASR latency/quality targets, artifact signing ownership, and the
   official distribution channel remain unresolved product decisions.
+- Under the narrow delegation recorded below, Main selected policy C in
+  [ADR 0004](adr/0004-cpu-only-support-policy.md): within Matrix A, CPU-only formal
+  support is limited to a declared model/version's file or batch transcription
+  lifecycle after its evidence gates pass. It does not establish current support,
+  release readiness, streaming, partial-result, real-time-caption, or
+  timestamp-experience support.
 
 ## Core Modules and Dependency Rules
 
@@ -202,6 +208,15 @@ Every task brief must contain objective, background, affected modules,
 implementation requirements, allowed modification scope, test requirements, and
 acceptance criteria. Every report must list changed files, tests actually run,
 results, unresolved risks, and evidence paths.
+
+## Narrow Owner Delegation
+
+When explicit A/B/C alternatives have been presented, Main may select an alternative
+based on whole-platform end-to-end effect, evidence strength, maintainability, and
+reversibility. This narrowly bounded delegation does not authorize push, release,
+external model or API calls, credentials, irreversible external actions, or
+unenumerated decisions. All other owner decisions remain unresolved unless the owner
+records them explicitly.
 
 ## Unresolved Owner Decisions
 

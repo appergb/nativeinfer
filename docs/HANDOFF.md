@@ -416,9 +416,13 @@ Do not silently choose these in a future implementation:
 3. **Formal trademark clearance.** Only a practical collision screen was performed.
 4. **Launch support tiers.** The owner-approved target tier and planning minimum OS
    baseline are recorded in [ADR 0002](adr/0002-launch-support-tiers.md) and
-   [ADR 0003](adr/0003-initial-minimum-os-baseline.md); certification devices and
-   the exact CPU-only promise remain deferred. The baseline is not verified platform
-   support or release readiness.
+   [ADR 0003](adr/0003-initial-minimum-os-baseline.md). Under the narrow delegation
+   below, Main selected policy C in [ADR 0004](adr/0004-cpu-only-support-policy.md):
+   within Matrix A, CPU-only formal support is limited to a declared model/version's
+   file or batch transcription lifecycle after its evidence gates pass. Certification
+   devices and memory classes remain unresolved. The baseline is not verified platform
+   support or release readiness, and ADR 0004 does not authorize CPU-only streaming,
+   partial-result, real-time-caption, or timestamp-experience claims.
 5. **Windows primary runtime.** WinML versus explicit ONNX Runtime providers requires benchmarking and an ADR.
 6. **Backend isolation.** Which adapters must run out-of-process remains a spike decision.
 7. **Streaming ASR.** OminiX chunking and the observed sherpa Qwen3 offline-recognition simulation may not satisfy live-caption latency; compare a verified genuine-streaming path and the legacy C engine.
@@ -429,6 +433,13 @@ Do not silently choose these in a future implementation:
 12. **Dependency pins.** Research versions are snapshots, not selections.
 13. **Redistribution approval.** Source licenses do not automatically settle every model or prebuilt binary asset.
 14. **Telemetry policy.** Local structured metrics are planned; any external reporting requires explicit privacy design and opt-in.
+
+### Narrow owner delegation
+
+When explicit A/B/C alternatives have been presented, Main may select an alternative
+based on whole-platform end-to-end effect, evidence strength, maintainability, and
+reversibility. This delegation does not authorize push, release, external model or
+API calls, credentials, irreversible external actions, or unenumerated decisions.
 
 ## 15. Recommended Immediate Next Work
 
