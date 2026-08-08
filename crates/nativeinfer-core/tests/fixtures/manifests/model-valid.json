@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "model_id": "qwen3-asr-0.6b",
+  "revision": "0123456789abcdef0123456789abcdef01234567",
+  "license": "Apache-2.0",
+  "artifacts": [{
+    "path": "weights/model.safetensors",
+    "size_bytes": 1024,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }],
+  "runtime_ids": ["mlx-qwen3-asr"]
+}

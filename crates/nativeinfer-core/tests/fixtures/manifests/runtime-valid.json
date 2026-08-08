@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "runtime_id": "mlx-qwen3-asr",
+  "revision": "89abcdef0123456789abcdef0123456789abcdef",
+  "license": "MIT",
+  "backend": "mlx",
+  "artifacts": [{
+    "path": "bin/nativeinfer-mlx",
+    "size_bytes": 2048,
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  }],
+  "platforms": [{ "os": "macos", "arch": "aarch64" }]
+}
