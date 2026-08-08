@@ -219,3 +219,8 @@ not establish this machine's provider/endpoint, credential source or rotation,
 the fields of an actual request, or project acceptance. No credential value or
 local secret archive may enter a report, commit, prompt bundle, or validation
 snapshot, and no external validation has run.
+
+The historical compatibility names `deepseek-chat` and `deepseek-reasoner` are not
+acceptable as exact identity or selection for this gate. A future run must use
+explicit `deepseek-v4-flash`; this does not infer or claim what either legacy name
+currently resolves to.

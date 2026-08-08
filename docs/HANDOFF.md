@@ -480,6 +480,11 @@ and record only non-secret effective evidence. DeepSeek V4-Pro/preview remains
 prohibited. Remote CI also remains unobserved; the three-OS workflow has not
 been pushed or observed green.
 
+The historical compatibility names `deepseek-chat` and `deepseek-reasoner` are not
+acceptable as exact identity or selection for this gate. A future run must use
+explicit `deepseek-v4-flash`; this does not infer or claim what either legacy name
+currently resolves to.
+
 ## 16. Verification Already Performed
 
 For the initial repository creation:

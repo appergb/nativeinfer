@@ -94,6 +94,11 @@ external validation remains gated on owner-confirmed credential rotation, an
 authorized official provider route, all project acceptance gates, and a fresh
 secret-scanned read-only snapshot.
 
+The historical compatibility names `deepseek-chat` and `deepseek-reasoner` are not
+acceptable as exact identity or selection for this gate. A future run must use
+explicit `deepseek-v4-flash`; this does not infer or claim what either legacy name
+currently resolves to.
+
 ## Name Decision
 
 **NativeInfer** was selected because it is short, pronounceable, and directly describes local, platform-native inference. Candidate screening included GitHub repository search, crates.io, PyPI, npm, and general web search. No exact project or package was found on 2026-08-08. This is a practical collision screen, not legal trademark clearance.
