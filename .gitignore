@@ -20,3 +20,7 @@ cache/
 .vscode/
 *.profraw
 *.trace
+
+# Agent execution workspaces and local ledgers
+.worktrees/
+.superpowers/
