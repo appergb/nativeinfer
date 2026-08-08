@@ -414,7 +414,9 @@ Do not silently choose these in a future implementation:
 1. **Project license.** The repository is public but has no license, so it is not yet legally open-source for reuse. Apache-2.0 may fit many dependencies, but the user must approve the legal choice.
 2. **Repository ownership.** It currently lives under the personal account `appergb`; no organization destination has been selected.
 3. **Formal trademark clearance.** Only a practical collision screen was performed.
-4. **Supported launch matrix.** Minimum macOS/Windows/Linux versions and CPU architectures remain undefined.
+4. **Launch support tiers.** The owner-approved target tier is recorded in
+   [ADR 0002](adr/0002-launch-support-tiers.md); minimum OS versions, certification
+   devices, and the exact CPU-only promise remain deferred.
 5. **Windows primary runtime.** WinML versus explicit ONNX Runtime providers requires benchmarking and an ADR.
 6. **Backend isolation.** Which adapters must run out-of-process remains a spike decision.
 7. **Streaming ASR.** OminiX chunking and the observed sherpa Qwen3 offline-recognition simulation may not satisfy live-caption latency; compare a verified genuine-streaming path and the legacy C engine.

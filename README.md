@@ -60,6 +60,7 @@ Local AI is fragmented by model format, modality, operating system, and accelera
 - [Vision and Product Goals](docs/VISION.md)
 - [Initial Architecture](docs/ARCHITECTURE.md)
 - [Accepted Architecture Decisions](docs/adr/)
+- [Initial Launch Support Tiers](docs/adr/0002-launch-support-tiers.md)
 - [Research Background](docs/RESEARCH.md)
 - [Delivery Roadmap](docs/ROADMAP.md)
 - [Contributor Guidelines](AGENTS.md)
