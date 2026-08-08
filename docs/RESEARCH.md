@@ -17,7 +17,7 @@ Performance numbers in upstream READMEs are leads for reproduction, not NativeIn
 
 ## Product Patterns Worth Reusing
 
-[Ollama's API](https://docs.ollama.com/api/introduction) demonstrates a stable local service plus explicit model pull, list, running-process, and delete operations. [LM Studio's OpenAI-compatible endpoints](https://lmstudio.ai/docs/developer/openai-compat) show how existing clients can switch only the base URL, while its server exposes separate download, load, unload, and status operations. These products set the expected experience, but NativeInfer differs by being embeddable, Rust-first, multimodal, and intentionally composed from several backend families.
+[Ollama's API](https://docs.ollama.com/api/introduction) demonstrates a stable local service plus explicit model pull, list, running-process, and delete operations. [LM Studio's OpenAI-compatible endpoints](https://lmstudio.ai/docs/developer/openai-compat) show how existing clients can switch only the base URL, while its server exposes separate download, load, unload, and status operations. These products set the expected experience, but NativeInfer differs through its launcher-friendly standalone process contract, Rust control plane, multimodal scope, and deliberate composition from several backend families.
 
 The [OpenAI transcription API](https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create) is a useful compatibility contract for file-based ASR. NativeInfer still needs native management and progress APIs because the OpenAI surface does not describe downloads, hardware plans, runtime packages, or fallback.
 

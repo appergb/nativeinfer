@@ -4,13 +4,14 @@ The roadmap is milestone-driven. Dates should be added only after the initial ba
 
 ## Milestone 0: Repository and Contracts
 
-Deliver the Cargo workspace, CI matrix, formatting and lint policy, dependency and license inventory, threat model, model-manifest schema, backend trait prototypes, error taxonomy, and versioned local protocol.
+Deliver the minimal Cargo workspace, CI matrix, formatting and lint policy, dependency and license inventory, threat model, model-manifest schema, execution-plan contracts, error taxonomy, standalone CLI process, readiness handshake, health route, and versioned local protocol.
 
 Exit criteria:
 
 - macOS, Windows, and Linux CI build the portable control-plane crates;
 - a fixture manifest can be parsed, validated, and rejected on bad hashes or incompatible platforms;
 - API and backend contracts have executable conformance tests;
+- the binary starts on loopback, emits parseable readiness, answers health, and rejects non-loopback binding;
 - the project license and contribution terms are decided.
 
 ## Milestone 1: Backend Spikes
@@ -48,7 +49,7 @@ Exit criteria:
 
 ## Milestone 3: OpenLess Integration
 
-Replace application-owned model and backend decisions with the NativeInfer client contract. The application should render plans and progress, not infer backend state itself. Keep the old local ASR path behind a temporary migration flag until comparison tests pass.
+Replace application-owned model and backend decisions with an OpenLess-owned NativeInfer launcher/client adapter. OpenLess should start and stop the standalone process, render plans and progress, and never infer backend state itself. Keep the old local ASR path behind a temporary migration flag until comparison tests pass.
 
 Exit criteria:
 

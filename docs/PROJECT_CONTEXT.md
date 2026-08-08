@@ -1,0 +1,187 @@
+# NativeInfer Project Context
+
+> Context baseline: 2026-08-08  
+> Status: approved for local foundation implementation; no inference backend has
+> been selected or implemented.
+
+## Source-of-Truth Order
+
+When sources disagree, use this order:
+
+1. explicit project-owner decisions;
+2. accepted ADRs in `docs/adr/`;
+3. `engine-vision.md` in the parent workspace for product scope;
+4. `docs/VISION.md`, `docs/ARCHITECTURE.md`, and `docs/ROADMAP.md`;
+5. dated ecosystem facts in `docs/RESEARCH.md`;
+6. recovery detail in `docs/HANDOFF.md`.
+
+Ecosystem facts must retain their research date and be rechecked before dependency
+or backend selection. Product intent must not be inferred from upstream marketing.
+
+## Project Goal
+
+NativeInfer is a cross-platform Rust control plane for private local inference. It
+provides a stable local process boundary for model discovery, planning, download,
+verification, loading, inference, health, update, rollback, unload, and removal.
+It delegates actual inference to maintained upstream engines such as MLX/OminiX,
+ONNX Runtime/WinML, sherpa-onnx, and llama.cpp.
+
+The first complete product slice is Qwen3-ASR 0.6B and 1.7B. Long-term modality
+order is ASR, then LLM/embeddings, VLM, TTS, OCR, and finally mature NPU paths.
+"Every model" is an extensibility direction, not a day-one support claim.
+
+## Confirmed Product Boundary
+
+- NativeInfer is a standalone service process launched by OpenLess or another local
+  client.
+- The supported client surfaces are a CLI, loopback HTTP API, and a versioned
+  startup/readiness contract.
+- OpenLess owns its NativeInfer client adapter and process-launch integration.
+- NativeInfer owns backend selection, model/runtime lifecycle, resource planning,
+  supervision, and normalized errors.
+- A public embeddable Rust API is not a first-release commitment.
+- The default and only initial listener scope is loopback.
+
+See [ADR 0001](adr/0001-standalone-service-boundary.md).
+
+## Current State
+
+- The repository contains planning and research documents only at this baseline.
+- There is no Cargo workspace, production code, test suite, benchmark, runtime
+  bundle, model manifest, or released API.
+- No backend choice has passed a NativeInfer-owned reproducible spike.
+- No project license has been selected. Local implementation may proceed with
+  crates marked `publish = false`, but implementation contributions, binary
+  distribution, and an open-source release remain gated on the owner's license and
+  contribution-policy decision.
+- The initial support matrix, ASR latency/quality targets, artifact signing owner,
+  and official distribution channel remain unresolved product decisions.
+
+## Core Modules and Dependency Rules
+
+```mermaid
+flowchart LR
+    Client["OpenLess launcher / other local client"] --> Process["nativeinfer CLI process"]
+    Process --> HTTP["Loopback HTTP adapter"]
+    HTTP --> App["Application services"]
+    Process --> App
+    App --> Registry["Registry / resolver"]
+    App --> Planner["Hardware / memory planner"]
+    App --> Packages["Package manager"]
+    App --> Supervisor["Runtime supervisor"]
+    Supervisor --> Ports["Backend ports"]
+    Ports --> MLX["MLX / OminiX adapter"]
+    Ports --> ORT["ONNX Runtime / WinML adapter"]
+    Ports --> Sherpa["sherpa-onnx adapter"]
+    Ports --> Llama["llama.cpp adapter"]
+```
+
+Dependency rules:
+
+- Domain types and application services cannot depend on HTTP, OpenLess, OS SDKs,
+  or a concrete inference engine.
+- CLI and HTTP are inbound adapters over the same application services.
+- Platform SDK, FFI, and upstream model types remain inside backend adapters.
+- Registry, planner, package manager, and supervisor communicate through explicit
+  typed contracts; they do not form hidden cross-module calls.
+- Model artifacts and executable runtime bundles are versioned and verified
+  independently.
+- Exact model requests never silently change model identity. A smaller-model
+  fallback requires caller permission. CPU remains a continuously tested path.
+- Crates are split only at proven dependency or failure boundaries; do not create a
+  crate for every box in the diagram before a real interface exists.
+
+## Initial Public Contracts
+
+The first contract-bearing executable is `nativeinfer`:
+
+- `nativeinfer serve --bind <loopback-address> --data-dir <path>` starts the service;
+- `nativeinfer doctor --format json` will expose local diagnostic facts without
+  modifying system state;
+- readiness is emitted as one JSON line to stdout, while logs go to stderr;
+- `GET /nativeinfer/v1/health` is the initial management route;
+- `GET /v1/models` and `POST /v1/audio/transcriptions` enter the supported surface
+  with the ASR vertical slice, not as empty success stubs.
+
+Native management routes will remain under `/nativeinfer/v1/`. OpenAI-compatible
+routes are used only where their semantics match. Error codes, fallback decisions,
+and exact model identity are contract data, not log-only information.
+
+## Long-Term Delivery Shape
+
+1. **Governance and boundary:** record licensing, contribution, support, trust, API,
+   and external-validation gates.
+2. **Executable foundation:** build the minimal portable workspace, manifest
+   validation, hardware/execution plan types, CLI launch contract, health route,
+   fixtures, and three-OS CI.
+3. **Disposable backend spikes:** measure MLX/OminiX, WinML versus explicit ONNX
+   Runtime, sherpa-onnx, and llama.cpp with one evidence schema.
+4. **Evidence-driven contract freeze:** decide backend paths, process isolation,
+   package layout, error/event schema, and v1-preview compatibility rules.
+5. **Qwen3-ASR vertical slice:** implement the full plan-to-transcript lifecycle,
+   including package integrity, fallback, cancellation, repair, update, and rollback.
+6. **OpenLess integration:** OpenLess launches and consumes NativeInfer without
+   carrying model/backend logic; the legacy path remains only as a measured rollback
+   bridge until acceptance thresholds pass.
+7. **Release engineering:** build immutable platform bundles, SBOMs, notices,
+   attestations, staged channels, withdrawal, and known-good rollback.
+8. **Additional families:** expand only after ASR proves the contracts.
+
+The detailed goals, dependencies, API/data changes, tests, and exit evidence are in
+`docs/LONG_TERM_PLAN.md`.
+
+## Principal Risks
+
+| Risk | Control |
+|---|---|
+| Scope explosion from "all models" | ASR is a hard gate for every later modality. |
+| Premature generic architecture | Build a thin contract core, run isolated spikes, then freeze. |
+| Native crashes or ABI conflicts | Standalone service boundary plus supervised backend processes where evidence requires them. |
+| Incorrect memory prediction | Conservative limits, measured profiles, visible fallback, and actionable errors. |
+| Supply-chain compromise | Immutable revisions, hashes, staging, archive defenses, provenance, SBOM, and rollback. |
+| Silent semantic fallback | Preserve exact model identity; require explicit permission for smaller models. |
+| Upstream churn and redistribution gaps | Pin revisions, record licenses/build provenance, and gate release artifacts independently. |
+| Agent contract drift | Main owns public contracts and ADRs; every module uses an independent Validator and evidence report. |
+| False cross-platform confidence | Portable CI is separate from real-hardware certification evidence. |
+| External-validation leakage | Use only sanitized read-only snapshots and never include credentials or private local data. |
+
+## Agent-Team Execution Contract
+
+Each module flows through:
+
+```text
+Main contract
+  -> Coordinator task brief
+  -> Developer implementation report
+  -> independent Validator acceptance report (PASS or FAIL)
+  -> Coordinator evidence summary
+  -> Main decision
+```
+
+A FAIL returns to a Developer and repeats validation. Milestones additionally require
+Main integrated acceptance. Only after that PASS may a sanitized snapshot go to the
+required external model. External findings re-enter the same Developer/Validator
+loop and invalidate prior integrated acceptance until retested.
+
+Every task brief must contain objective, background, affected modules,
+implementation requirements, allowed modification scope, test requirements, and
+acceptance criteria. Every report must list changed files, tests actually run,
+results, unresolved risks, and evidence paths.
+
+## Unresolved Owner Decisions
+
+The following must not be silently invented by an Agent:
+
+- project license and contribution terms;
+- formal launch OS/architecture versions and certification hardware;
+- ASR quality, latency, streaming, and real-time-factor thresholds;
+- signing/attestation key ownership and release withdrawal authority;
+- official artifact distribution and mirror policy;
+- any external telemetry and its consent/retention policy;
+- proof that the external validator alias is exactly the required Flash 0731
+  revision before that validator can satisfy the final completion gate.
+
+Previously exposed external-validator credentials must be rotated by their owner
+before any external validation run. No credential value or local secret archive may
+enter a report, commit, prompt bundle, or validation snapshot.
+

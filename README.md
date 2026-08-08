@@ -2,11 +2,11 @@
 
 **One local runtime for every model family and the hardware already in the machine.**
 
-NativeInfer is a planned open-source, embeddable Rust runtime for local AI inference. It will present one stable API for model discovery, download, loading, inference, and removal while delegating computation to mature backends such as MLX, ONNX Runtime, sherpa-onnx, and llama.cpp.
+NativeInfer is a planned open-source, standalone Rust service for local AI inference. It will present one stable CLI and loopback HTTP API for model discovery, download, loading, inference, and removal while delegating computation to mature backends such as MLX, ONNX Runtime, sherpa-onnx, and llama.cpp.
 
-The first consumer is the OpenLess desktop app. The runtime is designed to remain useful to any desktop or embedded client that needs private, offline-capable ASR, LLM, VLM, TTS, or OCR inference.
+The first consumer is the OpenLess desktop app. OpenLess launches NativeInfer as a child service and adapts to its client contract. The service remains useful to any local client that needs private, offline-capable ASR, LLM, VLM, TTS, or OCR inference.
 
-> **Status:** research and architecture planning. This repository does not yet contain runnable engine code.
+> **Status:** foundation implementation is starting. No inference backend is implemented or selected yet.
 
 ## Why NativeInfer
 
@@ -15,8 +15,11 @@ Local AI is fragmented by model format, modality, operating system, and accelera
 ## Planning Documents
 
 - [Project Handoff and Compact Recovery](docs/HANDOFF.md)
+- [Project Context](docs/PROJECT_CONTEXT.md)
+- [Long-Term Development Plan](docs/LONG_TERM_PLAN.md)
 - [Vision and Product Goals](docs/VISION.md)
 - [Initial Architecture](docs/ARCHITECTURE.md)
+- [Accepted Architecture Decisions](docs/adr/)
 - [Research Background](docs/RESEARCH.md)
 - [Delivery Roadmap](docs/ROADMAP.md)
 - [Contributor Guidelines](AGENTS.md)
@@ -28,6 +31,7 @@ Local AI is fragmented by model format, modality, operating system, and accelera
 3. Download runtime bundles only when a user enables local inference.
 4. Keep public APIs independent of model format and hardware backend.
 5. Treat memory limits, artifact integrity, licensing, and rollback as product requirements.
+6. Keep OpenLess integration on the client side; NativeInfer exposes a standalone process contract.
 
 ## Planned First Vertical Slice
 

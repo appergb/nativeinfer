@@ -4,11 +4,12 @@
 
 ## System Boundary
 
-NativeInfer separates the control plane from backend-specific inference. The control plane stays Rust-native and cross-platform. Backends may be Rust crates, C/C++ libraries, or supervised executables, provided they implement the same lifecycle and inference contracts.
+NativeInfer is a standalone local service that separates its Rust control plane from backend-specific inference. OpenLess or another client owns process launch and client adaptation. Backends may be Rust crates, C/C++ libraries, or supervised executables, provided they implement the same lifecycle and inference contracts.
 
 ```mermaid
 flowchart LR
-    Client["OpenLess or another client"] --> API["NativeInfer API"]
+    Client["OpenLess launcher or another client"] --> Process["nativeinfer process"]
+    Process --> API["CLI and loopback HTTP adapters"]
     API --> Registry["Model registry and resolver"]
     API --> Planner["Hardware and memory planner"]
     Registry --> Packages["Package manager"]
@@ -29,6 +30,8 @@ flowchart LR
 ### API gateway
 
 Owns request validation, streaming transport, cancellation, error normalization, and API-version negotiation. OpenAI-compatible routes are compatibility surfaces, not an excuse to hide capabilities that do not map cleanly.
+
+The initial launcher starts `nativeinfer serve --bind 127.0.0.1:0 --data-dir <path>`. NativeInfer emits one versioned JSON readiness event to stdout only after binding; logs go to stderr. The launcher then polls `GET /nativeinfer/v1/health`. Process shutdown uses the operating-system process handle rather than an unauthenticated HTTP shutdown route.
 
 Initial inference routes:
 
@@ -76,7 +79,7 @@ Fallback must never silently change a model when the caller requires an exact mo
 
 ### Runtime supervisor
 
-Backends can fail through native-library crashes, incompatible drivers, corrupt artifacts, or out-of-memory termination. Running high-risk backends in child processes creates a recoverable boundary and permits independent upgrades. An in-process mode may be added for trusted embedding scenarios, but both modes should use the same internal protocol.
+Backends can fail through native-library crashes, incompatible drivers, corrupt artifacts, or out-of-memory termination. The NativeInfer service already isolates OpenLess from those failures. Running selected high-risk backends in additional child processes may create a second recoverable boundary and permit independent upgrades; the spike must decide which adapters justify it.
 
 The supervisor owns startup deadlines, readiness checks, request cancellation, graceful unload, crash reporting, restart budgets, and version rollback. It must distinguish a backend crash from a model-quality error or invalid request.
 
@@ -130,8 +133,8 @@ The OpenLess app downloads bundles from NativeInfer releases or a configured mir
 
 ## Security and Privacy
 
-- Bind the HTTP service to loopback by default and require explicit opt-in for LAN access.
-- Use authentication when a non-loopback listener is enabled.
+- Accept only loopback listeners in the first release and reject non-loopback configuration.
+- Require a future security ADR and authentication design before enabling any LAN or remote listener.
 - Treat model metadata and archives as untrusted input; prevent path traversal, decompression bombs, and manifest substitution.
 - Verify hashes before activation and record provenance for every executable artifact.
 - Never execute model-repository Python code or `trust_remote_code` implicitly.

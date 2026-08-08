@@ -14,11 +14,11 @@ The short description is: **one local runtime for every model family and the har
 
 ## Executive Summary
 
-NativeInfer will be an open-source, cross-platform Rust service and embeddable library for local model inference. It gives applications one way to discover, download, validate, load, run, unload, and remove models across ASR, LLM, VLM, TTS, OCR, and future modalities.
+NativeInfer will be an open-source, cross-platform standalone Rust service for local model inference. It gives applications one process, CLI, and loopback HTTP contract to discover, download, validate, load, run, unload, and remove models across ASR, LLM, VLM, TTS, OCR, and future modalities.
 
 The runtime does not attempt to replace MLX, ONNX Runtime, sherpa-onnx, llama.cpp, tokenizers, or existing model implementations. It is the product and orchestration layer around them: a stable API, platform-specific runtime packaging, hardware and memory planning, model lifecycle management, process isolation, fallback, and application integration.
 
-OpenLess is the first client, but NativeInfer must not contain OpenLess UI assumptions. Any local application should be able to embed the library or connect to the loopback service.
+OpenLess is the first client, but NativeInfer must not contain OpenLess UI assumptions. OpenLess owns the launcher and client adapter; any local application can launch and connect to the same service contract. A stable in-process Rust API is not part of the first-release promise.
 
 ## The Problem
 
@@ -87,7 +87,8 @@ NativeInfer should write only the smallest missing layer: stable contracts, back
 
 - Provide OpenAI-compatible inference routes where semantics genuinely match.
 - Add a small NativeInfer management API for downloads, hardware plans, package state, and detailed health.
-- Support both an embeddable Rust API and a loopback HTTP service without maintaining two behavior models.
+- Provide a versioned CLI, machine-readable readiness event, and loopback HTTP API over one application behavior model.
+- Keep internal Rust crates reusable without treating them as a stable public embedding SDK.
 
 ### Extensible model families
 
@@ -111,6 +112,8 @@ NativeInfer will not initially:
 The first vertical slice is ASR. A user chooses Qwen3-ASR 0.6B or 1.7B. NativeInfer shows download size, estimated working memory, likely backend, and a smaller recommendation when the requested model is unsafe. It downloads the runtime and weight package, verifies both, transcribes through `POST /v1/audio/transcriptions`, exposes progress and cancellation, and falls back predictably if acceleration fails.
 
 The old OpenLess local ASR integrations remain a comparison and transition path until the new flow meets quality, latency, stability, and recovery criteria. The application integration should then be rewritten against NativeInfer rather than preserving parallel backend logic indefinitely.
+
+OpenLess starts NativeInfer as a child process, reads its machine-readable readiness event, verifies `GET /nativeinfer/v1/health`, and owns app-level restart and shutdown. NativeInfer initially rejects non-loopback listeners.
 
 ## Success Criteria
 

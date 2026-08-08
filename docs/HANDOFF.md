@@ -76,7 +76,7 @@ If the project moves toward a commercial release, repeat the name search and obt
 
 ### What NativeInfer owns
 
-- a stable, versioned local API and embeddable Rust interface;
+- a stable, versioned CLI, loopback HTTP API, and process-readiness interface;
 - model catalog and immutable compatibility manifests;
 - platform and accelerator discovery;
 - preflight disk, RAM, unified-memory, and VRAM planning;
@@ -110,7 +110,7 @@ If the project moves toward a commercial release, repeat the name search and obt
 6. Never silently choose a different model when the caller requires an exact model ID. Smaller-model fallback requires caller/user permission.
 7. Treat memory planning, artifact integrity, licensing, rollback, and actionable errors as product behavior, not release cleanup.
 8. Do not publish upstream README benchmark numbers as NativeInfer performance claims. Reproduce them on exact revisions with hardware, OS, model, quantization, input, and command recorded.
-9. Bind a local HTTP service to loopback by default. Require authentication and explicit opt-in for non-loopback access.
+9. Accept only loopback HTTP listeners in the first release. Remote access requires a future security ADR and authentication design.
 10. Do not add implementation crates merely to make the tree look complete. Split crates along proven dependency and failure boundaries.
 
 ## 7. Architecture at a Glance
@@ -119,7 +119,8 @@ NativeInfer separates a cross-platform Rust control plane from replaceable infer
 
 ```mermaid
 flowchart LR
-    Client["OpenLess or another client"] --> API["API and embedded facade"]
+    Client["OpenLess launcher or another client"] --> Process["nativeinfer process"]
+    Process --> API["CLI and loopback HTTP adapters"]
     API --> Registry["Registry and resolver"]
     API --> Planner["Hardware and memory planner"]
     Registry --> Packages["Package manager"]
@@ -136,9 +137,9 @@ flowchart LR
     Llama --> Device
 ```
 
-### API and embedded facade
+### CLI and loopback API adapters
 
-Owns request validation, OpenAI-compatible request/response mapping, streaming transport, cancellation, error normalization, and protocol-version negotiation. Both the loopback HTTP service and future in-process Rust API should call the same internal application services.
+Own request validation, OpenAI-compatible request/response mapping, streaming transport, cancellation, error normalization, startup readiness, and protocol-version negotiation. They call the same internal application services. Internal Rust crates are not a stable public embedding SDK in the first release.
 
 Initial compatibility routes:
 
@@ -185,7 +186,7 @@ A content-addressed internal store can deduplicate identical files across models
 
 ### Runtime supervisor
 
-Native libraries can crash the host through driver incompatibility, out-of-memory failures, corrupt artifacts, or upstream bugs. The current architecture hypothesis is to supervise risky backends in child processes and preserve an optional in-process mode only for trusted embedding scenarios. Both modes should share one internal protocol.
+Native libraries can crash through driver incompatibility, out-of-memory failures, corrupt artifacts, or upstream bugs. NativeInfer's standalone process protects OpenLess. The remaining architecture hypothesis is whether selected risky backends also need their own child processes; the spike decides this from crash, OOM, cancellation, and restart evidence.
 
 The supervisor owns readiness deadlines, warmup, request cancellation, graceful unload, crash attribution, restart budgets, health probes, metrics, and runtime-version rollback. Process-boundary policy remains an explicit spike decision, not a settled fact.
 
@@ -335,6 +336,8 @@ Expand only after ASR validates the contracts: LLM generation/embeddings, VLM, T
 - Repository: public `appergb/nativeinfer`, default branch `main`.
 - Implementation language for the control plane: Rust.
 - First client: OpenLess; architecture remains client-independent.
+- Deployment boundary: OpenLess launches NativeInfer as a standalone child service and owns the client adapter.
+- First public surfaces: CLI, loopback HTTP API, and versioned readiness/health protocol; a stable embeddable Rust SDK is deferred.
 - First model family: ASR, specifically Qwen3-ASR 0.6B and 1.7B.
 - Core approach: integrate upstream engines, do not build a new tensor engine.
 - App packaging: runtime bundles are downloaded on demand, not included in the normal installer.
@@ -359,7 +362,7 @@ Do not silently choose these in a future implementation:
 8. **Memory model.** Preflight coefficients and safety margins require measured data.
 9. **Distribution and mirrors.** GitHub Releases, a separate manifest service, and regional mirrors have not been chosen.
 10. **Artifact trust.** Signing/attestation technology and key ownership remain undecided.
-11. **Exact API versioning and error schema.** Only route families and responsibilities are proposed.
+11. **Exact inference and lifecycle API versioning and error schema.** The readiness and health baseline is decided, but the broader route families and errors remain proposals until the spike gate.
 12. **Dependency pins.** Research versions are snapshots, not selections.
 13. **Redistribution approval.** Source licenses do not automatically settle every model or prebuilt binary asset.
 14. **Telemetry policy.** Local structured metrics are planned; any external reporting requires explicit privacy design and opt-in.
@@ -368,7 +371,7 @@ Do not silently choose these in a future implementation:
 
 The highest-value continuation is not a full engine scaffold. It is a small, executable foundation that forces the unresolved contracts into the open.
 
-1. Ask the user to choose or approve the project license and whether the repository should remain under `appergb`.
+1. Proceed with local crates marked `publish = false`; keep contributions and distribution blocked until the user chooses the project license and repository policy.
 2. Create focused ADRs for:
    - Windows runtime selection;
    - backend process isolation;
@@ -427,7 +430,7 @@ No Rust build, test, lint, or benchmark was run because there is no Cargo worksp
 If only one section survives the next compression, preserve this:
 
 - Build **NativeInfer**, a Rust control plane for local multimodal inference; do not build new inference kernels.
-- OpenLess is the first client, but the runtime and API remain independent and embeddable.
+- OpenLess is the first client and launches NativeInfer as a standalone service; the CLI/API remain client-independent, while a public embeddable Rust SDK is deferred.
 - The repository is public at `https://github.com/appergb/nativeinfer`; the local path is `/Users/lvbaiqing/TRUE 开发/vlm:llm:asr/nativeinfer`.
 - The original Chinese source is preserved one directory above and is not part of the Git repository.
 - The first vertical slice is Qwen3-ASR 0.6B/1.7B with Apple Silicon MLX/OminiX, a Windows path selected after WinML/ONNX comparison, and a real CPU fallback.
