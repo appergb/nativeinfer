@@ -1,6 +1,6 @@
 # NativeInfer Project Context
 
-> Context baseline: 2026-08-08  
+> Context baseline: 2026-08-08<br>
 > Status: approved for local foundation implementation; no inference backend has
 > been selected or implemented.
 

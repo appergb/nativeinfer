@@ -96,4 +96,3 @@ structured, redacted diagnostic to stderr.
 - Remote/LAN binding and authentication.
 - Service discovery outside the parent-process readiness event.
 - Operating-system background daemon installation.
-

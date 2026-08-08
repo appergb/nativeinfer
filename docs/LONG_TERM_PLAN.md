@@ -1,6 +1,6 @@
 # NativeInfer Long-Term Development Plan
 
-> Plan baseline: 2026-08-08  
+> Plan baseline: 2026-08-08<br>
 > Delivery rule: no phase exits without its stated evidence and acceptance gate.
 
 ## Phase 0: Governance and Service Boundary
@@ -184,4 +184,3 @@
 The project is complete only when all planning goals are implemented, every module
 and integrated gate passes, critical APIs and flows are tested, maintenance evidence
 exists, and the exact external-validation requirement is independently proven.
-
