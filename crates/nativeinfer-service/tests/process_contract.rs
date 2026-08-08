@@ -610,3 +610,130 @@ fn serve_terminates_after_sigterm_despite_an_incomplete_http_request() {
         .expect("stderr drains");
     assert!(stderr_text.is_empty());
 }
+
+#[test]
+fn serve_bounds_accepted_incomplete_connections_before_accepting_health() {
+    const MAX_ACTIVE_CONNECTIONS: usize = 32;
+
+    let data_dir = TempDir::new().expect("temporary directory exists");
+    let data_dir_text = data_dir.path().to_str().expect("temporary path is UTF-8");
+    let mut guard = ChildGuard::spawn(&[
+        "serve",
+        "--bind",
+        "127.0.0.1:0",
+        "--data-dir",
+        data_dir_text,
+    ]);
+    let stdout = guard.child_mut().stdout.take().expect("stdout is piped");
+    let stderr = guard.child_mut().stderr.take().expect("stderr is piped");
+    let (first_line, complete_stdout) = read_stdout(stdout);
+    let ready_line = first_line
+        .recv_timeout(TIMEOUT)
+        .expect("readiness arrives promptly");
+    let ready: serde_json::Value =
+        serde_json::from_str(&ready_line).expect("readiness line is JSON");
+    let address = ready["base_url"]
+        .as_str()
+        .expect("base URL is text")
+        .trim_start_matches("http://");
+
+    let mut incomplete_connections = Vec::with_capacity(MAX_ACTIVE_CONNECTIONS);
+    for _ in 0..MAX_ACTIVE_CONNECTIONS {
+        let mut stream = std::net::TcpStream::connect(address)
+            .expect("incomplete client connects to the loopback listener");
+        stream
+            .set_write_timeout(Some(TIMEOUT))
+            .expect("incomplete client write timeout is configured");
+        stream
+            .write_all(b"GET /nativeinfer/v1/health HTTP/1.1\r\nHost: localhost\r\n")
+            .expect("incomplete header writes");
+        incomplete_connections.push(stream);
+    }
+
+    let health_started = Instant::now();
+    let mut health = std::net::TcpStream::connect(address).expect("health client connects");
+    health
+        .set_read_timeout(Some(Duration::from_secs(4)))
+        .expect("health read timeout is configured");
+    health
+        .write_all(
+            b"GET /nativeinfer/v1/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+        )
+        .expect("health request writes while accepted capacity is occupied");
+    let mut response = String::new();
+    health
+        .read_to_string(&mut response)
+        .expect("health response reads after a header deadline frees capacity");
+    let health_elapsed = health_started.elapsed();
+    assert!(response.starts_with("HTTP/1.1 200"));
+    assert!(
+        health_elapsed >= Duration::from_secs(1),
+        "health must remain queued while {MAX_ACTIVE_CONNECTIONS} accepted incomplete headers hold permits; elapsed: {health_elapsed:?}"
+    );
+    assert!(
+        health_elapsed <= Duration::from_secs(4),
+        "health must proceed after the two-second header deadline frees a permit; elapsed: {health_elapsed:?}"
+    );
+    drop(incomplete_connections);
+
+    guard.terminate_and_wait();
+    let stdout = complete_stdout
+        .recv_timeout(TIMEOUT)
+        .expect("stdout drains after termination");
+    assert_eq!(stdout.lines().count(), 1);
+    assert_eq!(stdout.trim_end(), ready_line);
+    let mut stderr_text = String::new();
+    BufReader::new(stderr)
+        .read_to_string(&mut stderr_text)
+        .expect("stderr drains");
+    assert!(stderr_text.is_empty());
+}
+
+#[cfg(unix)]
+#[test]
+fn serve_exits_cleanly_when_sigterm_arrives_immediately_after_readiness() {
+    let data_dir = TempDir::new().expect("temporary directory exists");
+    let data_dir_text = data_dir.path().to_str().expect("temporary path is UTF-8");
+    let mut guard = ChildGuard::spawn(&[
+        "serve",
+        "--bind",
+        "127.0.0.1:0",
+        "--data-dir",
+        data_dir_text,
+    ]);
+    let stdout = guard.child_mut().stdout.take().expect("stdout is piped");
+    let stderr = guard.child_mut().stderr.take().expect("stderr is piped");
+    let (first_line, complete_stdout) = read_stdout(stdout);
+    let ready_line = first_line
+        .recv_timeout(TIMEOUT)
+        .expect("readiness arrives promptly");
+
+    let shutdown_started = Instant::now();
+    let signal_status = Command::new("kill")
+        .args(["-TERM", &guard.child_mut().id().to_string()])
+        .status()
+        .expect("SIGTERM command runs");
+    assert!(signal_status.success(), "SIGTERM is delivered");
+    let status = guard
+        .wait_for_exit(Duration::from_secs(3))
+        .expect("service exits without a forced kill");
+    assert!(
+        status.success(),
+        "service exits cleanly after immediate SIGTERM"
+    );
+    assert!(
+        shutdown_started.elapsed() <= Duration::from_secs(3),
+        "immediate SIGTERM handling must remain bounded"
+    );
+
+    let stdout = complete_stdout
+        .recv_timeout(TIMEOUT)
+        .expect("stdout drains after graceful termination");
+    assert_eq!(stdout.lines().count(), 1);
+    assert_eq!(stdout.trim_end(), ready_line);
+    let mut stderr_text = String::new();
+    BufReader::new(stderr)
+        .read_to_string(&mut stderr_text)
+        .expect("stderr drains");
+    assert!(stderr_text.is_empty());
+}
