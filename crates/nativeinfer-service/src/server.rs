@@ -152,14 +152,14 @@ where
     tokio::pin!(listening);
     tokio::select! {
         biased;
+        registration = registration => {
+            registration
+                .map_err(|_| std::io::Error::other("signal registration task ended"))??;
+        }
         shutdown = &mut *shutdown => {
             return shutdown
                 .map(|()| StartupGate::Shutdown)
                 .map_err(|_| std::io::Error::other("signal task ended before startup"));
-        }
-        registration = registration => {
-            registration
-                .map_err(|_| std::io::Error::other("signal registration task ended"))??;
         }
     }
 
@@ -643,6 +643,7 @@ mod tests {
         .await
         .expect_err("registration failure must prevent readiness");
         assert_eq!(error.kind(), std::io::ErrorKind::Other);
+        assert_eq!(error.to_string(), "registration failed");
     }
 
     async fn spawn_started_server(
@@ -698,7 +699,10 @@ mod tests {
         let (address, handle, server_task) = spawn_started_server(listener).await;
         let (registration_sender, registration) = oneshot::channel();
         let (shutdown_sender, shutdown) = oneshot::channel();
+        let (stopped_sender, stopped) = oneshot::channel();
+        let notifier = DropNotifier(Some(stopped_sender));
         let signal_task = tokio::spawn(async move {
+            let _notifier = notifier;
             registration_sender
                 .send(Err(std::io::Error::other("registration failed")))
                 .expect("test registration error sends");
@@ -726,11 +730,19 @@ mod tests {
         .expect("registration failure must not hang")
         .expect_err("registration failure is a runtime failure");
 
-        assert!(matches!(result, ServiceError::RuntimeFailed { .. }));
+        let ServiceError::RuntimeFailed { source } = result else {
+            panic!("registration failure remains a runtime failure");
+        };
+        assert_eq!(source.kind(), std::io::ErrorKind::Other);
+        assert_eq!(source.to_string(), "registration failed");
         assert!(
             !readiness_written.load(Ordering::SeqCst),
             "a failed startup must not emit readiness"
         );
+        tokio::time::timeout(Duration::from_secs(1), stopped)
+            .await
+            .expect("failed startup waits for the signal task")
+            .expect("signal task drop is observed");
         std::net::TcpListener::bind(address)
             .expect("cleanup releases the started server loopback port immediately");
     }
