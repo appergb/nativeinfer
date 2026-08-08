@@ -18,22 +18,43 @@ x86_64 are formal launch targets, while Linux is CI/experimental. [ADR 0003](000
 records the planning minimum OS baseline.
 Neither decision selects a backend or supplies CPU-only evidence.
 
+## CPU-Only Support Declaration Identity
+
+A CPU-only support declaration is one immutable, auditable scope that binds all of
+the following:
+
+- immutable model revision;
+- artifact format and any quantization that affects compatibility, quality,
+  resources, or behavior;
+- one Matrix A OS/architecture target;
+- exact compatible runtime package identity; and
+- the support envelope explicitly declared in the immutable manifest, including the
+  file or batch transcription capabilities, input and operating limits, and lifecycle
+  operations for which support is claimed.
+
+Requiring a future declaration to identify its compatible runtime package does not
+select a project backend in this ADR.
+
 ## Decision
 
-1. Within existing Matrix A, CPU-only machines may receive formal support for a
-   declared model/version's file or batch transcription lifecycle only after that
-   declaration passes every evidence gate in this ADR.
+1. Within existing Matrix A, CPU-only machines may receive formal support only for
+   the file or batch transcription lifecycle identified by an exact CPU-only support
+   declaration, and only after that declaration passes every evidence gate in this
+   ADR.
 2. CPU-only streaming, partial-result, real-time-caption, and timestamp-experience
    claims require a separate evidence gate. This ADR does not authorize any of
    those claims.
 3. The complete, continuously tested CPU path remains required for unsupported
    devices, accelerator failures, and memory pressure. Exact-model requests must
    preserve model identity; a smaller-model fallback requires caller permission.
+4. Evidence for one CPU-only support declaration must not be extrapolated across
+   artifact formats, relevant quantizations, runtime package identities, Matrix A
+   OS/architecture targets, or beyond its manifest-declared support envelope.
 
 ## Evidence Gates
 
-Each declared model/version/format must have all of the following before its
-file-or-batch CPU-only lifecycle can be called formally supported:
+Each exact CPU-only support declaration must have all of the following before its
+manifest-declared file-or-batch lifecycle can be called formally supported:
 
 1. immutable manifest, provenance, license/notices, integrity, and redistributable
    runtime/artifact evidence;
@@ -45,7 +66,8 @@ file-or-batch CPU-only lifecycle can be called formally supported:
    media, long audio, cancellation, out-of-memory conditions, interrupted or corrupt
    downloads, and crashes;
 5. exact-model, fallback, error, and API conformance evidence, including actionable
-   behavior when CPU cannot safely meet the declared envelope; and
+   behavior when CPU cannot safely meet the declaration's manifest-declared support
+   envelope; and
 6. continuous CPU regression coverage plus governance and release gates.
 
 Portable CI is necessary but cannot replace actual-hardware evidence. Any later
@@ -55,8 +77,10 @@ and user-experience evidence gate.
 
 ## Consequences
 
-- A declared CPU-only support claim is bounded to file or batch transcription and
-  to the exact model/version that has passed these gates.
+- A CPU-only formal support claim is bounded to the exact CPU-only support declaration
+  identity and its manifest-declared file-or-batch support envelope that passed these
+  gates. Evidence cannot be carried to a different format, relevant quantization,
+  runtime package identity, Matrix A OS/architecture target, or support envelope.
 - The policy does not prove that any current model, backend, machine, or release is
   supported or ready.
 - Certification hardware, memory classes, backend choice, and numeric acceptance

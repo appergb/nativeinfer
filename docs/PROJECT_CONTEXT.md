@@ -1,6 +1,6 @@
 # NativeInfer Project Context
 
-> Context baseline: 2026-08-08<br>
+> Context baseline: 2026-08-09<br>
 > Status: approved for local foundation implementation; no inference backend has
 > been selected or implemented.
 
@@ -92,8 +92,13 @@ See [ADR 0001](adr/0001-standalone-service-boundary.md).
   official distribution channel remain unresolved product decisions.
 - Under the narrow delegation recorded below, Main selected policy C in
   [ADR 0004](adr/0004-cpu-only-support-policy.md): within Matrix A, CPU-only formal
-  support is limited to a declared model/version's file or batch transcription
-  lifecycle after its evidence gates pass. It does not establish current support,
+  support is limited to an exact CPU-only support declaration binding
+  an immutable model revision, artifact format, relevant quantization,
+  Matrix A OS/architecture,
+  compatible runtime package identity, and
+  manifest-declared file-or-batch support envelope. Every declaration must pass its
+  own evidence gates; evidence cannot be extrapolated across those dimensions. This
+  does not establish current support,
   release readiness, streaming, partial-result, real-time-caption, or
   timestamp-experience support.
 

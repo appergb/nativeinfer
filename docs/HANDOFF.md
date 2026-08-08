@@ -1,7 +1,7 @@
 # NativeInfer Project Handoff
 
 > Purpose: restore nearly all material project and conversation context after a Compact operation or a new agent handoff.<br>
-> Snapshot date: 2026-08-08, Asia/Shanghai.<br>
+> Snapshot date: 2026-08-09, Asia/Shanghai.<br>
 > Repository status: Tasks 1-4 locally implement a backend-neutral Foundation with
 > two portable crates, a loopback-only service, versioned readiness, and health.
 > Evidence is local macOS/arm64 only; the locked three-OS GitHub Actions gate is
@@ -414,15 +414,20 @@ Do not silently choose these in a future implementation:
 1. **Project license.** The repository is public but has no license, so it is not yet legally open-source for reuse. Apache-2.0 may fit many dependencies, but the user must approve the legal choice.
 2. **Repository ownership.** It currently lives under the personal account `appergb`; no organization destination has been selected.
 3. **Formal trademark clearance.** Only a practical collision screen was performed.
-4. **Launch support tiers.** The owner-approved target tier and planning minimum OS
+4. **Launch certification scope.** The owner-approved target tier and planning minimum OS
    baseline are recorded in [ADR 0002](adr/0002-launch-support-tiers.md) and
    [ADR 0003](adr/0003-initial-minimum-os-baseline.md). Under the narrow delegation
    below, Main selected policy C in [ADR 0004](adr/0004-cpu-only-support-policy.md):
-   within Matrix A, CPU-only formal support is limited to a declared model/version's
-   file or batch transcription lifecycle after its evidence gates pass. Certification
-   devices and memory classes remain unresolved. The baseline is not verified platform
-   support or release readiness, and ADR 0004 does not authorize CPU-only streaming,
-   partial-result, real-time-caption, or timestamp-experience claims.
+   within Matrix A, CPU-only formal support is limited to
+   an exact CPU-only support declaration binding an immutable model revision,
+   artifact format, relevant quantization, Matrix A OS/architecture, compatible
+   runtime package identity, and
+   manifest-declared file-or-batch support envelope. Every declaration must pass its
+   own evidence gates; evidence cannot be extrapolated across those dimensions.
+   Certification devices and memory classes remain unresolved. The baseline is not
+   verified platform support or release readiness, and ADR 0004 does not authorize
+   CPU-only streaming, partial-result, real-time-caption, or timestamp-experience
+   claims.
 5. **Windows primary runtime.** WinML versus explicit ONNX Runtime providers requires benchmarking and an ADR.
 6. **Backend isolation.** Which adapters must run out-of-process remains a spike decision.
 7. **Streaming ASR.** OminiX chunking and the observed sherpa Qwen3 offline-recognition simulation may not satisfy live-caption latency; compare a verified genuine-streaming path and the legacy C engine.
