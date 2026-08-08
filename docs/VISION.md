@@ -121,7 +121,8 @@ NativeInfer succeeds when:
 
 - OpenLess contains no model-format or accelerator-specific decision logic;
 - a fresh supported machine can move from no runtime to a verified transcription through one user action;
-- the same client request works across the supported macOS, Windows, Linux, and CPU fallback matrix;
+- the same client request works across each separately approved and verified platform
+  and fallback path;
 - memory and compatibility failures return actionable explanations instead of crashes;
 - runtime and model updates can fail without corrupting the last working installation;
 - adding a model family requires an adapter and manifests, not a new application architecture;
