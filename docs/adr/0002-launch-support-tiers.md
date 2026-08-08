@@ -33,6 +33,10 @@ The bounded CPU-only support policy is recorded separately in
 [ADR 0004](0004-cpu-only-support-policy.md). It does not change Matrix A, select a
 backend, or establish current support or release readiness.
 
+The future Balanced certification coverage shape is recorded separately in
+[ADR 0005](0005-certification-hardware-coverage.md). It leaves Matrix A unchanged
+and does not establish hardware certification, current support, or release readiness.
+
 ## Consequences
 
 - Planning and release work can refer to one recorded target tier without duplicating
@@ -44,7 +48,8 @@ backend, or establish current support or release readiness.
 
 ## Deferred
 
-- Certification devices and memory classes.
+- Exact certification devices, memory classes, drivers, declaration records, and
+  acceptance thresholds.
 - Backend selection, including the Windows WinML-versus-ONNX Runtime decision.
 - Remote CI results.
 - Project license, contribution terms, and model/runtime redistribution approval.

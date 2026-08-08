@@ -101,6 +101,13 @@ See [ADR 0001](adr/0001-standalone-service-boundary.md).
   does not establish current support,
   release readiness, streaming, partial-result, real-time-caption, or
   timestamp-experience support.
+- [ADR 0005](adr/0005-certification-hardware-coverage.md) records Balanced only as
+  a future certification coverage shape: an M1-era 8 GB macOS 15+ boundary, an
+  M4/16 GB representative, independent CPU fallback, and Windows CPU-only plus
+  exact iGPU, NPU, and dGPU declarations. It does not select a backend or establish
+  certification, current support, or release readiness. Exact device, memory,
+  driver, declaration, and threshold locks remain required before certification or
+  a release decision.
 
 ## Core Modules and Dependency Rules
 
@@ -228,8 +235,8 @@ records them explicitly.
 The following must not be silently invented by an Agent:
 
 - project license and contribution terms;
-- Windows edition and servicing/security-update policy, plus certification hardware,
-  devices, and memory classes;
+- Windows edition and servicing/security-update policy, plus exact certification
+  devices, memory classes, drivers, declaration records, and thresholds;
 - ASR quality, latency, streaming, and real-time-factor thresholds;
 - signing/attestation key ownership and release withdrawal authority;
 - official artifact distribution and mirror policy;

@@ -27,6 +27,10 @@ evidence, remote-CI evidence, or release readiness. The bounded CPU-only policy 
 recorded separately in [ADR 0004](0004-cpu-only-support-policy.md); that policy does
 not change this planning-only OS baseline.
 
+The future Balanced certification coverage shape in
+[ADR 0005](0005-certification-hardware-coverage.md) also does not change this OS
+baseline or establish certification, support, or release readiness.
+
 ## Consequences
 
 - Planning documents can use one owner-approved OS floor while preserving Matrix A.
@@ -38,7 +42,8 @@ not change this planning-only OS baseline.
 ## Deferred
 
 - Windows edition and servicing/security-update policy.
-- Certification devices and memory classes.
+- Exact certification devices, memory classes, drivers, declaration records, and
+  acceptance thresholds.
 - Backend choice, including the Windows WinML-versus-ONNX Runtime decision.
 - Remote CI results.
 - Project license, contribution terms, and model/runtime redistribution approval.

@@ -424,10 +424,14 @@ Do not silently choose these in a future implementation:
    runtime package identity, and
    manifest-declared file-or-batch support envelope. Every declaration must pass its
    own evidence gates; evidence cannot be extrapolated across those dimensions.
-   Certification devices and memory classes remain unresolved. The baseline is not
-   verified platform support or release readiness, and ADR 0004 does not authorize
-   CPU-only streaming, partial-result, real-time-caption, or timestamp-experience
-   claims.
+   [ADR 0005](adr/0005-certification-hardware-coverage.md) records Balanced only as
+   a future coverage shape: M1-era 8 GB macOS 15+ boundary, M4/16 GB representative,
+   independent CPU fallback, and Windows CPU-only plus exact iGPU, NPU, and dGPU
+   declarations. Exact certification devices, memory classes, drivers, declaration
+   records, and thresholds remain unresolved, so it cannot execute certification or
+   allow, block, or determine a release decision. The baseline is not verified
+   platform support or release readiness, and ADR 0004 does not authorize CPU-only
+   streaming, partial-result, real-time-caption, or timestamp-experience claims.
 5. **Windows primary runtime.** WinML versus explicit ONNX Runtime providers requires benchmarking and an ADR.
 6. **Backend isolation.** Which adapters must run out-of-process remains a spike decision.
 7. **Streaming ASR.** OminiX chunking and the observed sherpa Qwen3 offline-recognition simulation may not satisfy live-caption latency; compare a verified genuine-streaming path and the legacy C engine.

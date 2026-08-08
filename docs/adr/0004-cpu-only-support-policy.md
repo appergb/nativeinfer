@@ -91,3 +91,8 @@ and user-experience evidence gate.
 This ADR does not select a backend, certification hardware, memory class, or numeric
 threshold. It does not change Matrix A or ADR 0003, and it does not prove current
 support or release readiness.
+
+The future Balanced certification coverage shape in
+[ADR 0005](0005-certification-hardware-coverage.md) preserves this declaration
+contract; it does not widen CPU-only formal support or establish certification,
+current support, or release readiness.
