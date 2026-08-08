@@ -1,3 +1,5 @@
+use std::cmp::Ordering;
+
 use crate::manifest::{Architecture, BackendKind, OperatingSystem};
 
 /// Hardware class on which a candidate runtime would execute.
@@ -141,7 +143,8 @@ impl PlanError {
 /// [`PlanRequest::model_id`]. A `Smaller` candidate is admitted only when its model
 /// ID differs and the caller selected [`ModelSelection::AllowSmaller`]. Compatible
 /// entries sort by requested before smaller, then ascending `preference_rank`, then
-/// lexical `runtime_id`. Fallback reasons take precedence as
+/// lexical `runtime_id`. Ties sort by `model_id`, backend, device class, and required
+/// memory so all distinct candidate facts have a deterministic order. Fallback reasons take precedence as
 /// `SmallerModelAllowed`, then `CpuFallback`, then `AlternateBackend`. An empty
 /// result returns the stable [`PlanError::code`] value
 /// `planner.no_compatible_plan`.
@@ -164,14 +167,7 @@ pub fn rank_candidates(
         .cloned()
         .collect::<Vec<_>>();
 
-    compatible.sort_by(|left, right| {
-        let left_substitution = left.model_relation == ModelRelation::Smaller;
-        let right_substitution = right.model_relation == ModelRelation::Smaller;
-        left_substitution
-            .cmp(&right_substitution)
-            .then(left.preference_rank.cmp(&right.preference_rank))
-            .then(left.runtime_id.cmp(&right.runtime_id))
-    });
+    compatible.sort_by(compare_candidates);
 
     let Some(first) = compatible.first() else {
         return Err(PlanError {
@@ -205,4 +201,40 @@ pub fn rank_candidates(
         primary,
         fallbacks: planned.collect(),
     })
+}
+
+fn compare_candidates(left: &ExecutionCandidate, right: &ExecutionCandidate) -> Ordering {
+    model_relation_key(left.model_relation)
+        .cmp(&model_relation_key(right.model_relation))
+        .then(left.preference_rank.cmp(&right.preference_rank))
+        .then(left.runtime_id.cmp(&right.runtime_id))
+        .then(left.model_id.cmp(&right.model_id))
+        .then(backend_key(left.backend).cmp(backend_key(right.backend)))
+        .then(device_key(left.device).cmp(device_key(right.device)))
+        .then(left.required_memory_bytes.cmp(&right.required_memory_bytes))
+}
+
+fn model_relation_key(relation: ModelRelation) -> u8 {
+    match relation {
+        ModelRelation::Requested => 0,
+        ModelRelation::Smaller => 1,
+    }
+}
+
+fn backend_key(backend: BackendKind) -> &'static str {
+    match backend {
+        BackendKind::Cpu => "cpu",
+        BackendKind::LlamaCpp => "llama_cpp",
+        BackendKind::Mlx => "mlx",
+        BackendKind::Onnx => "onnx",
+        BackendKind::Sherpa => "sherpa",
+    }
+}
+
+fn device_key(device: DeviceClass) -> &'static str {
+    match device {
+        DeviceClass::Cpu => "cpu",
+        DeviceClass::Gpu => "gpu",
+        DeviceClass::Npu => "npu",
+    }
 }

@@ -172,6 +172,189 @@ fn accepts_non_empty_opaque_license_values() {
     assert_eq!(model.license(), "LicenseRef-Model-Community");
 }
 
+#[test]
+fn rejects_artifact_path_segments_disallowed_by_portable_filename_rules() {
+    struct Case {
+        name: &'static str,
+        path: &'static str,
+    }
+
+    let cases = [
+        Case {
+            name: "NUL",
+            path: "models/\0weights.bin",
+        },
+        Case {
+            name: "control character",
+            path: "models/\u{0001}weights.bin",
+        },
+        Case {
+            name: "less-than sign",
+            path: "models/<weights.bin",
+        },
+        Case {
+            name: "greater-than sign",
+            path: "models/weights>.bin",
+        },
+        Case {
+            name: "quotation mark",
+            path: "models/weights\".bin",
+        },
+        Case {
+            name: "vertical bar",
+            path: "models/weights|.bin",
+        },
+        Case {
+            name: "question mark",
+            path: "models/weights?.bin",
+        },
+        Case {
+            name: "asterisk",
+            path: "models/weights*.bin",
+        },
+        Case {
+            name: "segment ending in dot",
+            path: "models/weights.",
+        },
+        Case {
+            name: "segment ending in space",
+            path: "models/weights ",
+        },
+        Case {
+            name: "CON device name",
+            path: "models/CON",
+        },
+        Case {
+            name: "PRN device name with extension",
+            path: "models/prN.bin",
+        },
+        Case {
+            name: "AUX device name",
+            path: "models/AuX",
+        },
+        Case {
+            name: "NUL device name with extension",
+            path: "models/nul.model",
+        },
+        Case {
+            name: "COM1 device name",
+            path: "models/COM1",
+        },
+        Case {
+            name: "COM2 device name with extension",
+            path: "models/com2.bin",
+        },
+        Case {
+            name: "COM3 device name",
+            path: "models/COM3",
+        },
+        Case {
+            name: "COM4 device name",
+            path: "models/com4.bin",
+        },
+        Case {
+            name: "COM5 device name",
+            path: "models/COM5",
+        },
+        Case {
+            name: "COM6 device name",
+            path: "models/com6.bin",
+        },
+        Case {
+            name: "COM7 device name",
+            path: "models/COM7",
+        },
+        Case {
+            name: "COM8 device name",
+            path: "models/com8.bin",
+        },
+        Case {
+            name: "COM9 device name",
+            path: "models/COM9",
+        },
+        Case {
+            name: "LPT1 device name",
+            path: "models/lpt1.bin",
+        },
+        Case {
+            name: "LPT2 device name",
+            path: "models/LPT2",
+        },
+        Case {
+            name: "LPT3 device name with extension",
+            path: "models/lpt3.bin",
+        },
+        Case {
+            name: "LPT4 device name",
+            path: "models/LPT4",
+        },
+        Case {
+            name: "LPT5 device name with extension",
+            path: "models/lpt5.bin",
+        },
+        Case {
+            name: "LPT6 device name",
+            path: "models/LPT6",
+        },
+        Case {
+            name: "LPT7 device name with extension",
+            path: "models/lpt7.bin",
+        },
+        Case {
+            name: "LPT8 device name",
+            path: "models/LPT8",
+        },
+        Case {
+            name: "LPT9 device name with extension",
+            path: "models/lpt9.bin",
+        },
+        Case {
+            name: "COM superscript one device name",
+            path: "models/COM¹.bin",
+        },
+        Case {
+            name: "COM superscript two device name",
+            path: "models/com²",
+        },
+        Case {
+            name: "COM superscript three device name",
+            path: "models/COM³",
+        },
+        Case {
+            name: "LPT superscript one device name",
+            path: "models/lpt¹",
+        },
+        Case {
+            name: "LPT superscript two device name",
+            path: "models/LPT².bin",
+        },
+        Case {
+            name: "LPT superscript three device name",
+            path: "models/lpt³",
+        },
+    ];
+
+    for case in cases {
+        let mut value = reviewed_model_manifest();
+        value["artifacts"][0]["path"] = serde_json::json!(case.path);
+        let bytes = serde_json::to_vec(&value).expect("mutated fixture serializes");
+        let error = parse_model_manifest(&bytes).expect_err(case.name);
+
+        assert_eq!(error.code(), "manifest.unsafe_path", "{}", case.name);
+        assert_eq!(
+            error.to_string(),
+            "artifact path is unsafe",
+            "{}",
+            case.name
+        );
+        assert!(
+            matches!(error, ManifestError::UnsafePath { path } if path == case.path),
+            "{}",
+            case.name
+        );
+    }
+}
+
 fn reviewed_model_manifest() -> serde_json::Value {
     serde_json::from_slice(include_bytes!("fixtures/manifests/model-valid.json"))
         .expect("fixture is JSON")

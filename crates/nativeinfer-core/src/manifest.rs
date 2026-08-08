@@ -1,36 +1,58 @@
+//! Backend-neutral manifest contract facts at the serialized, process-adjacent boundary.
+//!
+//! These values describe model and runtime packages exchanged with NativeInfer backends;
+//! they are not a commitment to a stable, embeddable public SDK.
+
 use serde::{Deserialize, de::DeserializeOwned};
 
+/// Operating system named by a runtime platform selector.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OperatingSystem {
+    /// Apple macOS.
     Macos,
+    /// Microsoft Windows.
     Windows,
+    /// Linux.
     Linux,
 }
 
+/// CPU architecture named by a runtime platform selector.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Architecture {
+    /// 64-bit ARM architecture.
     Aarch64,
+    /// 64-bit x86 architecture.
     X86_64,
 }
 
+/// Backend implementation named by a runtime manifest.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BackendKind {
+    /// Apple MLX backend.
     Mlx,
+    /// ONNX Runtime backend.
     Onnx,
+    /// Sherpa backend.
     Sherpa,
+    /// llama.cpp backend.
     LlamaCpp,
+    /// Generic CPU backend.
     Cpu,
 }
 
+/// Operating-system and architecture facts supported by a runtime package.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, serde::Serialize)]
 pub struct PlatformSelector {
+    /// Operating system supported by the runtime package.
     pub os: OperatingSystem,
+    /// CPU architecture supported by the runtime package.
     pub arch: Architecture,
 }
 
+/// A downloadable artifact declared by a model or runtime manifest.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 pub struct Artifact {
     path: String,
@@ -39,19 +61,23 @@ pub struct Artifact {
 }
 
 impl Artifact {
+    /// Returns the portable relative artifact path declared by the manifest.
     pub fn path(&self) -> &str {
         &self.path
     }
 
+    /// Returns the required artifact size in bytes.
     pub const fn size_bytes(&self) -> u64 {
         self.size_bytes
     }
 
+    /// Returns the lowercase SHA-256 digest declared for the artifact.
     pub fn sha256(&self) -> &str {
         &self.sha256
     }
 }
 
+/// Validated backend-neutral facts for a model package manifest.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 pub struct ModelManifest {
     schema_version: u32,
@@ -63,31 +89,38 @@ pub struct ModelManifest {
 }
 
 impl ModelManifest {
+    /// Returns the supported manifest schema version.
     pub const fn schema_version(&self) -> u32 {
         self.schema_version
     }
 
+    /// Returns the model package identifier.
     pub fn model_id(&self) -> &str {
         &self.model_id
     }
 
+    /// Returns the immutable revision identifier.
     pub fn revision(&self) -> &str {
         &self.revision
     }
 
+    /// Returns the package's opaque license identifier.
     pub fn license(&self) -> &str {
         &self.license
     }
 
+    /// Returns the model package artifacts in manifest order.
     pub fn artifacts(&self) -> &[Artifact] {
         &self.artifacts
     }
 
+    /// Returns runtime package identifiers referenced by this model package.
     pub fn runtime_ids(&self) -> &[String] {
         &self.runtime_ids
     }
 }
 
+/// Validated backend-neutral facts for a runtime package manifest.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 pub struct RuntimeManifest {
     schema_version: u32,
@@ -100,34 +133,42 @@ pub struct RuntimeManifest {
 }
 
 impl RuntimeManifest {
+    /// Returns the supported manifest schema version.
     pub const fn schema_version(&self) -> u32 {
         self.schema_version
     }
 
+    /// Returns the runtime package identifier.
     pub fn runtime_id(&self) -> &str {
         &self.runtime_id
     }
 
+    /// Returns the immutable revision identifier.
     pub fn revision(&self) -> &str {
         &self.revision
     }
 
+    /// Returns the package's opaque license identifier.
     pub fn license(&self) -> &str {
         &self.license
     }
 
+    /// Returns the backend implementation declared by the runtime package.
     pub const fn backend(&self) -> BackendKind {
         self.backend
     }
 
+    /// Returns the runtime package artifacts in manifest order.
     pub fn artifacts(&self) -> &[Artifact] {
         &self.artifacts
     }
 
+    /// Returns the platform selectors declared by the runtime package.
     pub fn platforms(&self) -> &[PlatformSelector] {
         &self.platforms
     }
 
+    /// Returns whether this runtime package supports the supplied platform facts.
     pub fn supports(&self, os: OperatingSystem, arch: Architecture) -> bool {
         self.platforms
             .iter()
@@ -135,31 +176,43 @@ impl RuntimeManifest {
     }
 }
 
+/// A stable validation failure for the manifest process boundary.
 #[derive(Debug, thiserror::Error)]
 pub enum ManifestError {
+    /// The serialized input could not be decoded as a manifest.
     #[error("manifest JSON is invalid")]
     InvalidJson { message: String },
+    /// The serialized manifest declared an unsupported schema version.
     #[error("manifest schema version is unsupported")]
     UnsupportedSchema { actual: u32 },
+    /// A required manifest field was absent or empty.
     #[error("required manifest field is missing")]
     MissingField { field: &'static str },
+    /// The manifest used the reserved `unknown` license placeholder.
     #[error("manifest license uses a reserved placeholder")]
     InvalidLicense { license: String },
+    /// The manifest revision was not a supported immutable lowercase digest.
     #[error("manifest revision is not an immutable identifier")]
     InvalidRevision { revision: String },
+    /// An artifact SHA-256 digest was malformed.
     #[error("artifact SHA-256 digest is invalid")]
     InvalidSha256 { path: String },
+    /// An artifact size was zero.
     #[error("artifact size must be greater than zero")]
     InvalidSize { path: String },
+    /// An artifact path was unsafe or not portable across supported filesystems.
     #[error("artifact path is unsafe")]
     UnsafePath { path: String },
+    /// More than one artifact declared the same path.
     #[error("artifact path is duplicated")]
     DuplicatePath { path: String },
+    /// A runtime manifest declared no supported platforms.
     #[error("runtime manifest has no supported platforms")]
     EmptyPlatforms,
 }
 
 impl ManifestError {
+    /// Returns the stable machine-readable validation code for this failure.
     pub const fn code(&self) -> &'static str {
         match self {
             Self::InvalidJson { .. } => "manifest.invalid_json",
@@ -220,6 +273,9 @@ struct RawRuntimeManifest {
     platforms: Vec<PlatformSelector>,
 }
 
+/// Parses and validates serialized facts for a model package manifest.
+///
+/// The returned value is a backend-neutral contract at the manifest boundary.
 pub fn parse_model_manifest(input: &[u8]) -> Result<ModelManifest, ManifestError> {
     let raw: RawModelManifest = deserialize(input)?;
     validate_schema(raw.schema_version)?;
@@ -241,6 +297,9 @@ pub fn parse_model_manifest(input: &[u8]) -> Result<ModelManifest, ManifestError
     })
 }
 
+/// Parses and validates serialized facts for a runtime package manifest.
+///
+/// The returned value is a backend-neutral contract at the manifest boundary.
 pub fn parse_runtime_manifest(input: &[u8]) -> Result<RuntimeManifest, ManifestError> {
     let raw: RawRuntimeManifest = deserialize(input)?;
     validate_schema(raw.schema_version)?;
@@ -367,9 +426,53 @@ fn is_portable_path(path: &str) -> bool {
         && !path.starts_with('\\')
         && !path.contains('\\')
         && !path.contains(':')
-        && path
-            .split('/')
-            .all(|segment| !segment.is_empty() && segment != "." && segment != "..")
+        && path.split('/').all(is_portable_path_segment)
+}
+
+fn is_portable_path_segment(segment: &str) -> bool {
+    !segment.is_empty()
+        && segment != "."
+        && segment != ".."
+        && !segment.ends_with(['.', ' '])
+        && !segment.chars().any(|character| {
+            character.is_control() || matches!(character, '<' | '>' | '"' | '|' | '?' | '*')
+        })
+        && !is_windows_reserved_device_name(segment)
+}
+
+fn is_windows_reserved_device_name(segment: &str) -> bool {
+    let basename = segment.split_once('.').map_or(segment, |(name, _)| name);
+    matches!(
+        basename.to_ascii_uppercase().as_str(),
+        "CON"
+            | "PRN"
+            | "AUX"
+            | "NUL"
+            | "COM1"
+            | "COM2"
+            | "COM3"
+            | "COM4"
+            | "COM5"
+            | "COM6"
+            | "COM7"
+            | "COM8"
+            | "COM9"
+            | "COM¹"
+            | "COM²"
+            | "COM³"
+            | "LPT1"
+            | "LPT2"
+            | "LPT3"
+            | "LPT4"
+            | "LPT5"
+            | "LPT6"
+            | "LPT7"
+            | "LPT8"
+            | "LPT9"
+            | "LPT¹"
+            | "LPT²"
+            | "LPT³"
+    )
 }
 
 fn is_lower_hex(value: &str, length: usize) -> bool {

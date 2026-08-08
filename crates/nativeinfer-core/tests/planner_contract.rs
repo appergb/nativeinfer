@@ -309,6 +309,138 @@ fn breaks_equal_preference_ranks_by_runtime_id() {
     assert_eq!(plan.primary.runtime_id, "a-runtime");
 }
 
+#[test]
+fn orders_equal_primary_keys_deterministically_across_input_permutations() {
+    let request = PlanRequest {
+        model_id: "qwen3-asr-1.7b".into(),
+        selection: ModelSelection::AllowSmaller,
+    };
+    let candidates = vec![
+        candidate(
+            "alpha",
+            "shared-runtime",
+            BackendKind::Sherpa,
+            DeviceClass::Npu,
+            ModelRelation::Smaller,
+            900,
+            7,
+        ),
+        candidate(
+            "bravo",
+            "shared-runtime",
+            BackendKind::Cpu,
+            DeviceClass::Cpu,
+            ModelRelation::Smaller,
+            100,
+            7,
+        ),
+        candidate(
+            "same-backend-tier",
+            "shared-runtime",
+            BackendKind::Mlx,
+            DeviceClass::Gpu,
+            ModelRelation::Smaller,
+            800,
+            7,
+        ),
+        candidate(
+            "same-backend-tier",
+            "shared-runtime",
+            BackendKind::Cpu,
+            DeviceClass::Npu,
+            ModelRelation::Smaller,
+            700,
+            7,
+        ),
+        candidate(
+            "same-device-tier",
+            "shared-runtime",
+            BackendKind::Cpu,
+            DeviceClass::Gpu,
+            ModelRelation::Smaller,
+            600,
+            7,
+        ),
+        candidate(
+            "same-device-tier",
+            "shared-runtime",
+            BackendKind::Cpu,
+            DeviceClass::Cpu,
+            ModelRelation::Smaller,
+            500,
+            7,
+        ),
+        candidate(
+            "same-memory-tier",
+            "shared-runtime",
+            BackendKind::Cpu,
+            DeviceClass::Cpu,
+            ModelRelation::Smaller,
+            400,
+            7,
+        ),
+        candidate(
+            "same-memory-tier",
+            "shared-runtime",
+            BackendKind::Cpu,
+            DeviceClass::Cpu,
+            ModelRelation::Smaller,
+            300,
+            7,
+        ),
+    ];
+
+    let forward = rank_candidates(&request, &inventory(8_000), &candidates)
+        .expect("all smaller candidates fit");
+    let reversed = rank_candidates(
+        &request,
+        &inventory(8_000),
+        &candidates.iter().cloned().rev().collect::<Vec<_>>(),
+    )
+    .expect("all reversed smaller candidates fit");
+    let permuted = rank_candidates(
+        &request,
+        &inventory(8_000),
+        &[
+            candidates[5].clone(),
+            candidates[2].clone(),
+            candidates[7].clone(),
+            candidates[0].clone(),
+            candidates[6].clone(),
+            candidates[3].clone(),
+            candidates[1].clone(),
+            candidates[4].clone(),
+        ],
+    )
+    .expect("all permuted smaller candidates fit");
+
+    assert_eq!(forward, reversed);
+    assert_eq!(forward, permuted);
+    assert_eq!(
+        forward
+            .entries()
+            .map(|entry| {
+                (
+                    entry.model_id.as_str(),
+                    entry.backend,
+                    entry.device,
+                    entry.required_memory_bytes,
+                )
+            })
+            .collect::<Vec<_>>(),
+        [
+            ("alpha", BackendKind::Sherpa, DeviceClass::Npu, 900),
+            ("bravo", BackendKind::Cpu, DeviceClass::Cpu, 100),
+            ("same-backend-tier", BackendKind::Cpu, DeviceClass::Npu, 700,),
+            ("same-backend-tier", BackendKind::Mlx, DeviceClass::Gpu, 800,),
+            ("same-device-tier", BackendKind::Cpu, DeviceClass::Cpu, 500,),
+            ("same-device-tier", BackendKind::Cpu, DeviceClass::Gpu, 600,),
+            ("same-memory-tier", BackendKind::Cpu, DeviceClass::Cpu, 300,),
+            ("same-memory-tier", BackendKind::Cpu, DeviceClass::Cpu, 400,),
+        ]
+    );
+}
+
 fn inventory(usable_memory_bytes: u64) -> HardwareInventory {
     HardwareInventory {
         os: OperatingSystem::Macos,
