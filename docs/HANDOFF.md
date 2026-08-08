@@ -489,7 +489,7 @@ If only one section survives the next compression, preserve this:
 - Build **NativeInfer**, a Rust control plane for local multimodal inference; do not build new inference kernels.
 - OpenLess is the first client and launches NativeInfer as a standalone service; the CLI/API remain client-independent, while a public embeddable Rust SDK is deferred.
 - The repository is public at `https://github.com/appergb/nativeinfer`; run Git commands from the repository root.
-- The original Chinese source is preserved one directory above and is not part of the Git repository.
+- The original Chinese source remains in the parent workspace outside this Git repository.
 - The first vertical slice is Qwen3-ASR 0.6B/1.7B with Apple Silicon MLX/OminiX, a Windows path selected after WinML/ONNX comparison, and a real CPU fallback.
 - Core components are API facade, registry/resolver, hardware-memory planner, package manager, runtime supervisor, and thin backend adapters.
 - Model artifacts and executable runtime bundles are independently versioned, verified, staged, atomically activated, and rollback-capable.
@@ -499,5 +499,5 @@ If only one section survives the next compression, preserve this:
 - Never treat upstream performance numbers as verified NativeInfer results.
 - The repository has no license yet. Do not choose one silently; public visibility alone does not make reuse legally open-source.
 - Other open decisions include repository ownership, Windows runtime, process isolation, streaming, memory coefficients, signing, distribution, API schema, telemetry, dependency pins, and redistribution rights.
-- Next: settle governance decisions, write ADRs, implement manifest validation and a backend-planning contract, then run isolated backend spikes before building the full package manager.
+- Next: settle governance, license, and contribution decisions; push and observe the locked Linux/macOS/Windows CI matrix, keeping Milestone 0 incomplete until it is green; then run isolated Qwen3-ASR backend spikes before a production package manager or ASR vertical slice.
 - The user permits English reasoning and repository docs but requires every final summary in Chinese.
