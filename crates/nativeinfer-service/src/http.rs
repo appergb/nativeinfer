@@ -1,4 +1,5 @@
 pub const API_VERSION: &str = "v1-preview";
+pub const REQUEST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -22,7 +23,16 @@ async fn health() -> axum::Json<HealthResponse> {
 }
 
 pub fn router() -> axum::Router {
-    axum::Router::new().route("/nativeinfer/v1/health", axum::routing::get(health))
+    use axum::{BoxError, error_handling::HandleErrorLayer, http::StatusCode};
+    use tower::timeout::TimeoutLayer;
+
+    axum::Router::new().route(
+        "/nativeinfer/v1/health",
+        axum::routing::get(health).layer((
+            HandleErrorLayer::new(|_: BoxError| async { StatusCode::REQUEST_TIMEOUT }),
+            TimeoutLayer::new(REQUEST_TIMEOUT),
+        )),
+    )
 }
 
 #[cfg(test)]

@@ -35,6 +35,20 @@ impl ChildGuard {
         }
     }
 
+    fn wait_for_exit(&mut self, timeout: Duration) -> Option<std::process::ExitStatus> {
+        let child = self.child.as_mut().expect("child is still managed");
+        let deadline = std::time::Instant::now() + timeout;
+        loop {
+            if let Some(status) = child.try_wait().expect("child status is available") {
+                return Some(status);
+            }
+            if std::time::Instant::now() >= deadline {
+                return None;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+    }
+
     fn wait_with_output(mut self) -> Output {
         let child = self.child.as_mut().expect("child is still managed");
         let deadline = std::time::Instant::now() + TIMEOUT;
@@ -236,4 +250,56 @@ fn doctor_outputs_target_facts_as_json() {
     for field in ["service_version", "os", "arch"] {
         assert!(report[field].as_str().is_some(), "{field} is a string");
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn serve_terminates_after_sigterm_despite_an_incomplete_http_request() {
+    let data_dir = TempDir::new().expect("temporary directory exists");
+    let data_dir_text = data_dir.path().to_str().expect("temporary path is UTF-8");
+    let mut guard = ChildGuard::spawn(&[
+        "serve",
+        "--bind",
+        "127.0.0.1:0",
+        "--data-dir",
+        data_dir_text,
+    ]);
+    let stdout = guard.child_mut().stdout.take().expect("stdout is piped");
+    let stderr = guard.child_mut().stderr.take().expect("stderr is piped");
+    let (first_line, complete_stdout) = read_stdout(stdout);
+    let ready_line = first_line
+        .recv_timeout(TIMEOUT)
+        .expect("readiness arrives promptly");
+    let ready: serde_json::Value =
+        serde_json::from_str(&ready_line).expect("readiness line is JSON");
+    let address = ready["base_url"]
+        .as_str()
+        .expect("base URL is text")
+        .trim_start_matches("http://");
+    let mut stream = std::net::TcpStream::connect(address).expect("listener is reachable");
+    stream
+        .write_all(b"GET /nativeinfer/v1/health HTTP/1.1\r\nHost: localhost\r\n")
+        .expect("incomplete request writes");
+
+    let signal_status = Command::new("kill")
+        .args(["-TERM", &guard.child_mut().id().to_string()])
+        .status()
+        .expect("SIGTERM command runs");
+    assert!(signal_status.success(), "SIGTERM is delivered");
+    let status = guard
+        .wait_for_exit(TIMEOUT)
+        .expect("service exits without a forced kill");
+    assert!(status.success(), "service exits cleanly after SIGTERM");
+    drop(stream);
+
+    let stdout = complete_stdout
+        .recv_timeout(TIMEOUT)
+        .expect("stdout drains after graceful termination");
+    assert_eq!(stdout.lines().count(), 1);
+    assert_eq!(stdout.trim_end(), ready_line);
+    let mut stderr_text = String::new();
+    BufReader::new(stderr)
+        .read_to_string(&mut stderr_text)
+        .expect("stderr drains");
+    assert!(stderr_text.is_empty());
 }

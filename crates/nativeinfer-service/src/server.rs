@@ -5,6 +5,7 @@ use crate::cli::{ServeArgs, validate_bind};
 use crate::http::router;
 
 pub const PROTOCOL_VERSION: &str = "1";
+const POST_SIGNAL_DRAIN_DEADLINE: std::time::Duration = std::time::Duration::from_secs(2);
 
 #[derive(Debug, serde::Serialize)]
 pub struct ReadinessEvent {
@@ -25,10 +26,11 @@ pub async fn serve(args: ServeArgs) -> Result<(), ServiceError> {
         .local_addr()
         .map_err(|source| ServiceError::BindFailed { source })?;
     write_readiness(local_addr)?;
-    axum::serve(listener, router())
-        .with_graceful_shutdown(shutdown_signal())
-        .await
-        .map_err(|source| ServiceError::RuntimeFailed { source })
+    let server = axum::serve(listener, router()).with_graceful_shutdown(shutdown_signal());
+    match tokio::time::timeout(POST_SIGNAL_DRAIN_DEADLINE, server).await {
+        Ok(result) => result.map_err(|source| ServiceError::RuntimeFailed { source }),
+        Err(_) => Ok(()),
+    }
 }
 
 fn write_readiness(local_addr: std::net::SocketAddr) -> Result<(), ServiceError> {
@@ -53,24 +55,45 @@ async fn shutdown_signal() {
     {
         use tokio::signal::unix::{SignalKind, signal};
 
-        let mut terminate = signal(SignalKind::terminate()).ok();
-        tokio::select! {
-            _ = tokio::signal::ctrl_c() => {}
-            _ = wait_for_terminate(&mut terminate) => {}
+        match signal(SignalKind::terminate()) {
+            Ok(mut terminate) => {
+                tokio::select! {
+                    _ = wait_for_signal_result(tokio::signal::ctrl_c()) => {}
+                    _ = terminate.recv() => {}
+                }
+            }
+            Err(_) => wait_for_signal_result(tokio::signal::ctrl_c()).await,
         }
     }
 
     #[cfg(not(unix))]
     {
-        let _ = tokio::signal::ctrl_c().await;
+        wait_for_signal_result(tokio::signal::ctrl_c()).await;
     }
 }
 
-#[cfg(unix)]
-async fn wait_for_terminate(signal: &mut Option<tokio::signal::unix::Signal>) {
-    if let Some(signal) = signal {
-        signal.recv().await;
-    } else {
+async fn wait_for_signal_result<T>(signal: impl std::future::Future<Output = std::io::Result<T>>) {
+    if signal.await.is_err() {
         std::future::pending::<()>().await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn signal_registration_failure_does_not_trigger_shutdown() {
+        let result = tokio::time::timeout(
+            Duration::from_millis(20),
+            wait_for_signal_result(std::future::ready(Err::<(), _>(std::io::Error::other(
+                "registration failed",
+            )))),
+        )
+        .await;
+
+        assert!(result.is_err(), "registration failure must remain pending");
     }
 }
