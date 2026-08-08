@@ -210,9 +210,12 @@ The following must not be silently invented by an Agent:
 - signing/attestation key ownership and release withdrawal authority;
 - official artifact distribution and mirror policy;
 - any external telemetry and its consent/retention policy;
-- proof that the external validator alias is exactly the required Flash 0731
-  revision before that validator can satisfy the final completion gate.
+- owner confirmation of rotated credentials and an authorized official provider
+  route for any future external validation.
 
-Previously exposed external-validator credentials must be rotated by their owner
-before any external validation run. No credential value or local secret archive may
-enter a report, commit, prompt bundle, or validation snapshot.
+The dated public evidence in `docs/RESEARCH.md` resolves the hosted selector
+identity: `deepseek-v4-flash` currently maps to DeepSeek-V4-Flash-0731. It does
+not establish this machine's provider/endpoint, credential source or rotation,
+the fields of an actual request, or project acceptance. No credential value or
+local secret archive may enter a report, commit, prompt bundle, or validation
+snapshot, and no external validation has run.

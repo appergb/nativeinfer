@@ -450,6 +450,36 @@ They are not current implementation work. The evidence-based next sequence is:
    and API decisions in ADRs before starting a production package manager or ASR
    vertical slice. Do not infer benchmark results until the spikes produce evidence.
 
+### DeepSeek external-validation recovery evidence (2026-08-08)
+
+Public evidence resolves the exact hosted API identity without authorizing a
+request: the official [2026-07-31 change log](https://api-docs.deepseek.com/updates/)
+and [Models & Pricing table](https://api-docs.deepseek.com/quick_start/pricing/)
+map API selector `deepseek-v4-flash` to **DeepSeek-V4-Flash-0731**. This is a
+public beta, not a stable release. The official [Thinking Mode guide](https://api-docs.deepseek.com/guides/thinking_mode/)
+shows Flash `reasoning_effort=max` has actual effort `max` when thinking is
+enabled. The selector is not a checkpoint identifier: the versioned public
+checkpoint is [`deepseek-ai/DeepSeek-V4-Flash-0731`](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731),
+which must be revision-pinned for reproducible local-weight work; the unversioned
+repository is preview and cannot substitute.
+
+Static local TUI evidence is limited to capability surface: it reports version
+0.8.24 with a short commit matching public
+[`v0.8.24`](https://github.com/Hmbown/DeepSeek-TUI/tree/v0.8.24), whose static
+help/config evidence supports an explicit `exec --model` override and
+`reasoning_effort = "max"`. It does not prove a release-asset checksum or binary
+supply-chain identity, the selected provider or endpoint, credential
+rotation/source, precedence against inherited environment, actual request fields,
+model resolution, or a successful request.
+
+Do not start external validation. First require owner-confirmed rotated
+credentials and an authorized official provider route; then satisfy every
+Validator and Main acceptance gate, create a fresh secret-scanned read-only
+snapshot, keep the model selection explicit, verify no automatic or Pro route,
+and record only non-secret effective evidence. DeepSeek V4-Pro/preview remains
+prohibited. Remote CI also remains unobserved; the three-OS workflow has not
+been pushed or observed green.
+
 ## 16. Verification Already Performed
 
 For the initial repository creation:

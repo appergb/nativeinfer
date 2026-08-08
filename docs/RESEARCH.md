@@ -56,6 +56,44 @@ The Chinese source document named MLX v0.30.1 and sherpa-onnx v1.13.2. At this r
 
 The original draft's API-server claim cannot be carried forward: the rechecked OminiX tree contains no `ominix-api` source/member in its root workspace. API reuse is unverified and must be rechecked at the exact selected revision.
 
+## DeepSeek External-Validation Public Evidence (2026-08-08)
+
+This is dated, public, read-only evidence for a future explicitly authorized
+external validation. It is not an external validation result, a provider/endpoint
+check, or a claim that any request has run.
+
+- DeepSeek's [2026-07-31 change log](https://api-docs.deepseek.com/updates/) says
+  that setting the hosted API selector `deepseek-v4-flash` uses the latest Flash
+  version, identified there as **DeepSeek-V4-Flash-0731**. The same notice calls
+  the API availability a **public beta**; it must not be described as a stable
+  release.
+- The current official [Models & Pricing table](https://api-docs.deepseek.com/quick_start/pricing/)
+  independently maps `deepseek-v4-flash` to `DeepSeek-V4-Flash-0731`.
+  `deepseek-v4-flash` is therefore the documented hosted API selector, not a
+  checkpoint ID.
+- The official [Thinking Mode guide](https://api-docs.deepseek.com/guides/thinking_mode/)
+  documents thinking enabled with `reasoning_effort`; its Flash mapping shows
+  a requested `max` has actual effort `max`. The [Chat Completions reference](https://api-docs.deepseek.com/api/create-chat-completion/)
+  documents `deepseek-v4-flash` and the relevant thinking parameters.
+- The versioned public checkpoint repository is
+  [`deepseek-ai/DeepSeek-V4-Flash-0731`](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731).
+  It is distinct from the hosted selector and must be pinned to a revision before
+  reproducible local-weight work. The unversioned
+  [`deepseek-ai/DeepSeek-V4-Flash`](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash)
+  repository is the preview and is not a substitute for 0731.
+- Static inspection reports DeepSeek TUI 0.8.24 with a version/short-commit value
+  matching public tag [`v0.8.24`](https://github.com/Hmbown/DeepSeek-TUI/tree/v0.8.24),
+  and shows an `exec --model` override surface plus support for
+  `reasoning_effort = "max"` in its configuration reference. This establishes only
+  a local static command/config surface; it does not establish a release-asset
+  checksum or binary supply-chain identity, credential selection, provider or
+  endpoint, emitted request fields, model resolution, or a successful request.
+
+The project still forbids DeepSeek V4-Pro/preview as a substitute. Any future
+external validation remains gated on owner-confirmed credential rotation, an
+authorized official provider route, all project acceptance gates, and a fresh
+secret-scanned read-only snapshot.
+
 ## Name Decision
 
 **NativeInfer** was selected because it is short, pronounceable, and directly describes local, platform-native inference. Candidate screening included GitHub repository search, crates.io, PyPI, npm, and general web search. No exact project or package was found on 2026-08-08. This is a practical collision screen, not legal trademark clearance.
