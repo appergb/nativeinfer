@@ -351,13 +351,34 @@ A crate-private limit-injection seam exists at the exact-size counter/writer bou
 it is not exported and cannot change production constants. For each of the four root
 writers, a test using the document's actual canonical length as the injected limit must
 succeed, while `actual_len - 1` must return `RES-CANONICAL` with the allocation spy still
-at zero. A generated boundary witness also computes the largest canonical document
-reachable under every schema/cardinality limit and proves it does not exceed its
-production ceiling; tests do not manufacture whitespace or require each root to
-naturally reach 1 MiB or 8 MiB. Typed-draft structural/cardinality failures remain
-`RES-DRAFT`; only canonical size/count/reserve failures are `RES-CANONICAL`. A stored-
-object overrun in a read branch remains storage integrity, not caller-resource
-exhaustion.
+at zero. Generated per-boundary witnesses cover every field, variant, and collection
+limit independently: each witness places only that boundary in the smallest otherwise
+legal enclosing root, and the non-allocating counter proves its exact canonical length
+and registered boundary behavior. No such witness combines unrelated local maxima or
+asserts that their Cartesian product fits the root's production ceiling.
+
+One separate joint-local-max Run witness deliberately combines four 256-element
+`ComponentIdentity.artifacts` collections--the runner plus one subject's model, runtime,
+and used-conversion components--that subject's two 256-element
+`SourceIdentity.artifacts` collections, and the subject's 256-element
+`selected_artifacts` collection. The 1,536 `ArtifactIdentity.artifact_ref` spellings
+across the six component/source collections are mutually distinct valid 4,096-byte
+references. The 256 `SelectedExecutionArtifact.artifact_ref` spellings are distinct
+within `selected_artifacts`, but each selected item exactly reuses one used-conversion
+component `(artifact_ref, sha256, size_bytes)` tuple and every such used-conversion tuple
+is selected exactly once; they are not distinct from that component collection. This
+keeps the witness valid under the S9 selected-execution binding. Those seven maximized
+substructures alone contribute at least 8,591,274 canonical bytes and 43,969 JSON nodes
+before the required enclosing Run fields are added; neither subtotal is the complete-
+root count. An independent generated oracle must construct the complete otherwise-legal
+Run and prove its full canonical byte count is greater than the literal 8,388,608-byte
+Run production ceiling while its full node count remains at most 131,072 and its root-
+counted depth remains at most 32. The writer must therefore return S10 `RES-CANONICAL`
+at `/$resource`, with zero sort-view allocation, zero output allocation, and zero output
+prefix. Tests do not manufacture whitespace or require each root to naturally reach 1
+MiB or 8 MiB. Typed-draft structural/cardinality failures remain `RES-DRAFT`; only
+canonical size/count/reserve failures are `RES-CANONICAL`. A stored-object overrun in a
+read branch remains storage integrity, not caller-resource exhaustion.
 
 `MAX_RECOVERY_DIRECTORY_ENTRIES` is exactly 4,096. Both recovery enumerations count
 every non-`.`/`..` direct entry before grammar classification and consume at most 4,097
@@ -2923,11 +2944,21 @@ error occurred.
 - canonical-root writer goldens do not require a naturally valid fixture, policy, run,
   or index to fill its production ceiling. The crate-private injected limit accepts each
   document at `actual_len`, rejects it at `actual_len - 1` with `RES-CANONICAL`, and
-  proves the non-allocating exact counter has made zero allocation. A generated maximum-
-  reachable schema witness proves every root's largest canonical document is within its
-  production ceiling. Independent goldens cover checked-size overflow, output
-  `try_reserve` failure with no prefix, and escaped-string source bytes at the
-  4,096/4,097 boundary between quotes;
+  proves the non-allocating exact counter has made zero allocation. Generated witnesses
+  vary each field, variant, and collection boundary separately in its smallest otherwise
+  legal enclosing root and assert its independent exact count/owner behavior; they never
+  combine unrelated maxima or claim a global product bound. For the joint-local-max Run
+  witness described in Fixed Resource Envelope, a binding golden first proves that the
+  1,536 refs in the six component/source artifact sets are mutually distinct while the
+  256 internally distinct selected refs exactly and bijectively reuse the used-conversion
+  component's `(artifact_ref, sha256, size_bytes)` tuples, so S9 accepts the witness. The
+  seven maximized substructures then give the independent oracle a lower bound of
+  8,591,274 bytes before required enclosing fields; the oracle must count the complete
+  root, prove that it exceeds 8,388,608 bytes while its complete node/depth counts remain
+  within their independent ceilings, and require S10 `RES-CANONICAL` at `/$resource`
+  with zero sort/output allocation and zero prefix. Independent goldens also cover
+  checked-size overflow, output `try_reserve` failure with no prefix, and escaped-string
+  source bytes at the 4,096/4,097 boundary between quotes;
 - validated-export writer goldens apply the same `actual_len`/`actual_len - 1` private-
   limit checks to the complete v1 envelope. A reachable large-member set whose counted
   envelope exceeds `MAX_VALIDATED_EXPORT_CANONICAL_BYTES`, checked arithmetic overflow,
@@ -2939,7 +2970,7 @@ error occurred.
 | Area | Required evidence |
 |---|---|
 | Primitives/path parity | exact boundary and max+1 cases; Foundation/evidence portable-path corpus parity; exact public nominal declarations, `ValidatedPortablePath::as_str`, `ValidatedPortablePathSegment::as_str`, borrowed identity accessor, and `PortablePathErrorKind`; no-Clone path/segment/key and identity-key-only Eq/Ord/Hash trait compile witnesses; forbidden trait/conversion and owned-key compile failures; syntax versus allocation variants and fixed redacted Display/Debug/source; exact versus folded identity types; context-free `EvidenceArtifactStorageKey::parse("r/x")` succeeds while a run whose ID is `r` rejects that key only at S9 `PATH-PORTABLE` with the registered artifact pointer/rank |
-| Resources | every numeric ceiling; raw-root S0 exact/MAX+1 via legal JSON plus trailing whitespace; independent canonical-writer `actual_len`/`actual_len - 1` private-limit injection and generated largest-reachable-document ceiling proof; reachable full export envelope above `MAX_VALIDATED_EXPORT_CANONICAL_BYTES`, injected envelope `actual_len`/`actual_len - 1`, and checked overflow; `try_reserve` injection with zero prefix; infinite iterators; root-counted depth 32/33; node-count 131,072/131,073 including object keys; and 4,096/4,097 recovery and source cases |
+| Resources | every numeric ceiling; raw-root S0 exact/MAX+1 via legal JSON plus trailing whitespace; independent canonical-writer `actual_len`/`actual_len - 1` private-limit injection; generated per-field/per-variant/per-collection boundary witnesses in the smallest legal enclosing root with no Cartesian-product claim; the S9-valid joint-local-max Run whose six component/source sets contain 1,536 mutually distinct refs while its selected set bijectively reuses the used-conversion ref/digest/size tuples, and whose seven maximized substructures alone lower-bound the full root at 8,591,274 bytes, with an independent complete-root oracle proving bytes above 8,388,608 and complete nodes/depth within their ceilings before S10 `RES-CANONICAL` at `/$resource` with zero sort/output allocation or prefix; reachable full export envelope above `MAX_VALIDATED_EXPORT_CANONICAL_BYTES`, injected envelope `actual_len`/`actual_len - 1`, and checked overflow; `try_reserve` injection with zero prefix; infinite iterators; root-counted depth 32/33; node-count 131,072/131,073 including object keys; and 4,096/4,097 recovery and source cases |
 | Fixture/policy | every fixture semantic combination, every expectation/assertion/reference row, standalone five-field order, exact virtual pointers |
 | Identity/rights | component/source/selected-set digest goldens; exact duplicate versus unequal conflict; selected-execution equal-key format/quantization drift conflicts while the same selected digest under a different owner tuple does not; same-owner conflict child 0; parent/child rights isolation |
 | Acquisition/environment | every role/variant; recipe input resolution; non-empty toolchains; same-as-run equality; completed/failed/non-observed/prebuilt applicability; digest/bundle relation; exact opaque-ID case sensitivity; UUID-shaped valid `SafeToken` remains a valid opaque ID while recorder non-derivation/non-reuse is reviewed separately; system/unified/device-local topology and measurement separation |
@@ -3092,7 +3123,9 @@ The tracked design is complete only when:
    alone;
 2. generated checks prove the 75-row/34-code registry, complete schema/set catalogs,
    exact public Rust construction/opaque/API manifest, S7 wire-draft equivalence,
-   version-1 export envelope, and exact total keys;
+   version-1 export envelope, exact total keys, independent per-boundary canonical-size
+   witnesses, and the S9-valid joint-local-max oversized Run's selected-binding and
+   S10/zero-allocation behavior;
 3. the two activation blockers are enforced: same-owner identity conflict child rank
    zero, and no positive artifact-commit capability without zero-residual abort;
 4. security review finds no caller path/value/native-error/raw-byte leak or capability

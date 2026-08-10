@@ -54,8 +54,8 @@ NATIVEINFER_PHASE2_TARGET="${TMPDIR:-/tmp}/nativeinfer-phase2-gate-00-target"
 export NATIVEINFER_PHASE2_TARGET
 SPEC=docs/superpowers/specs/2026-08-10-nativeinfer-phase2-asr-evidence-design.md
 PLAN=docs/superpowers/plans/2026-08-10-nativeinfer-phase2-asr-evidence.md
-EXPECTED_SPEC_SHA256="af03c62bb83e9ecca25736918fae95137c8f0db61f7af62e3c5c0b5e4f3f16da"
-EXPECTED_PLAN_NORMALIZED_SHA256="3792ecb42e963873ae25f8f20cce97a3c01d1121d6cf037c4c6339ca5a82b233"
+EXPECTED_SPEC_SHA256="5b32966f07eb133b3342cc03626d25279fd27bc402b7b8f55c4c7a5538e8de4a"
+EXPECTED_PLAN_NORMALIZED_SHA256="87c9b9f43586155d72df9a71d86745ca7d32f78803f5bb78c8c0a8de07e648ad"
 
 test -f "$SPEC"
 test -f "$PLAN"
@@ -1116,35 +1116,112 @@ tag order, and fixed digest bytes. Add noncanonical field order, set order, whit
 escape, and newline negatives. Before implementation, add the four root-writer private-
 limit goldens: the document's actual canonical length succeeds, `actual_len - 1`
 selects `RES-CANONICAL` at `/$resource` with zero output allocation/prefix, checked
-size overflow fails identically, and a generated largest-reachable document under all
-schema/cardinality limits is no larger than its matching production ceiling. Include
-post-count `try_reserve` failure and encoded string source bytes at the 4,096/4,097
-boundary between quotes. Do not require any naturally valid root to fill its production
-ceiling. Review every literal digest independently; no manifest, lockfile, canonical
-writer, or hash implementation changes in this step.
+size overflow fails identically, and post-count `try_reserve` failure returns no
+prefix. For every field, variant, and collection boundary, generate a separate witness
+that places only that boundary in the smallest otherwise-legal enclosing root. A
+test-owned exact counter, independent of the production counter/writer/hash, records
+each witness's exact canonical bytes and registered boundary behavior. No witness may
+combine unrelated maxima or claim their Cartesian product fits a root ceiling. Include
+encoded string source bytes at the 4,096/4,097 boundary between quotes.
 
-- [ ] **Step 2: Run the absent-writer RED before dependency changes**
+Add one separate joint-local-max Run whose four 256-entry
+`ComponentIdentity.artifacts` collections belong exactly to the root runner and one
+subject's model, runtime, and `ConversionIdentity::Used` component. That subject also
+has two `SourceIdentity` values using `SourceRevision::ContentDigest`, each with 256
+artifacts, and one conversion-owned `selected_artifacts` collection at 256. The 1,536
+`ArtifactIdentity` records across those six component/source sets use mutually
+distinct valid 4,096-byte references. The 256 selected records are mutually distinct
+within their own set and each exactly reuses the matching used-conversion component
+artifact's ref, digest, and size; they are not a seventh globally distinct reference
+set. The independent test oracle must prove the seven substructures' exact subtotal is
+8,591,274 canonical bytes and 43,969 JSON nodes; that subtotal is only a lower bound
+for, and never substitutes for, the complete root. It must then count the complete
+otherwise-legal Run and prove full bytes are greater than 8,388,608, full nodes are at
+most 131,072, and root-counted depth is at most 32. The production writer must select
+S10 `RES-CANONICAL` at `/$resource` with zero sort-view allocation, zero output
+allocation, and zero output prefix. Do not require any other naturally valid root to
+fill its production ceiling. Review every literal digest and independent oracle
+constant; no manifest, lockfile, canonical writer, hash implementation, or production
+counter changes in this step.
+
+- [ ] **Step 2: Replay the complete corrected absent-writer RED from Task 3**
+
+The complete corrected Step 1 suite must first fail against the clean Task 3 savepoint,
+before either `sha2` manifest edit or either lock update. Use an isolated `git archive`
+of that recorded savepoint so a correction made later never requires a destructive
+checkout. Overlay only the reviewed RED scaffolding (`lib.rs`, `canonical.rs`, and
+`canonical/tests.rs`); no writer/hash implementation or manifest/lock file may enter
+the archive. The root `Cargo.toml`, root `Cargo.lock`, contract `Cargo.toml`, and nested
+downstream `Cargo.lock` must remain byte-identical to both the Task 3 Git blobs and the
+working-tree baseline before and after the RED command.
 
 ```sh
 set -uo pipefail
+set -euo pipefail
 NATIVEINFER_PHASE2_TARGET="${TMPDIR:-/tmp}/nativeinfer-phase2-task-04-red-target"
 export NATIVEINFER_PHASE2_TARGET
-export CARGO_TARGET_DIR="$NATIVEINFER_PHASE2_TARGET"
 RED_LOG="$NATIVEINFER_PHASE2_TARGET/canonical-writer.log"
+test "$NATIVEINFER_PHASE2_TARGET" = \
+  "${TMPDIR:-/tmp}/nativeinfer-phase2-task-04-red-target"
 mkdir -p "$NATIVEINFER_PHASE2_TARGET"
-cargo test -p nativeinfer-spike-contract canonical::tests --lib --locked >"$RED_LOG" 2>&1
-RED_STATUS=$?
 RED_FAILURES=0
+TASK3_SAVEPOINT="$(git rev-parse HEAD)"
+test -n "$TASK3_SAVEPOINT"
+REPLAY_ROOT="$(mktemp -d "$NATIVEINFER_PHASE2_TARGET/task-3-red-replay-XXXXXXXX")"
+test -n "$REPLAY_ROOT"
+test -d "$REPLAY_ROOT"
+case "$REPLAY_ROOT" in
+  "$NATIVEINFER_PHASE2_TARGET"/task-3-red-replay-*) ;;
+  *) exit 1 ;;
+esac
+git archive "$TASK3_SAVEPOINT" | tar -x -C "$REPLAY_ROOT"
+mkdir -p "$REPLAY_ROOT/crates/nativeinfer-spike-contract/src/canonical"
+cp crates/nativeinfer-spike-contract/src/lib.rs \
+  "$REPLAY_ROOT/crates/nativeinfer-spike-contract/src/lib.rs"
+cp crates/nativeinfer-spike-contract/src/canonical.rs \
+  "$REPLAY_ROOT/crates/nativeinfer-spike-contract/src/canonical.rs"
+cp crates/nativeinfer-spike-contract/src/canonical/tests.rs \
+  "$REPLAY_ROOT/crates/nativeinfer-spike-contract/src/canonical/tests.rs"
+for BASELINE_PATH in \
+  Cargo.toml \
+  Cargo.lock \
+  crates/nativeinfer-spike-contract/Cargo.toml \
+  crates/nativeinfer-spike-contract/tests/fixtures/downstream-workspace/Cargo.lock
+do
+  git show "$TASK3_SAVEPOINT:$BASELINE_PATH" | cmp - "$REPLAY_ROOT/$BASELINE_PATH"
+  cmp -s "$BASELINE_PATH" "$REPLAY_ROOT/$BASELINE_PATH"
+done
+if (
+  cd "$REPLAY_ROOT" || exit 125
+  CARGO_TARGET_DIR="$NATIVEINFER_PHASE2_TARGET/replay-target" \
+    cargo test -p nativeinfer-spike-contract canonical::tests --lib --locked
+) >"$RED_LOG" 2>&1; then
+  RED_STATUS=0
+else
+  RED_STATUS=$?
+fi
 test "$RED_STATUS" -ne 0 || RED_FAILURES=$((RED_FAILURES + 1))
 rg -F -q 'cannot find function `write_canonical_document`' "$RED_LOG" || RED_FAILURES=$((RED_FAILURES + 1))
-git diff --quiet -- Cargo.toml Cargo.lock crates/nativeinfer-spike-contract/Cargo.toml crates/nativeinfer-spike-contract/tests/fixtures/downstream-workspace/Cargo.lock || RED_FAILURES=$((RED_FAILURES + 1))
+for BASELINE_PATH in \
+  Cargo.toml \
+  Cargo.lock \
+  crates/nativeinfer-spike-contract/Cargo.toml \
+  crates/nativeinfer-spike-contract/tests/fixtures/downstream-workspace/Cargo.lock
+do
+  git show "$TASK3_SAVEPOINT:$BASELINE_PATH" | cmp - "$REPLAY_ROOT/$BASELINE_PATH"
+done
+git diff --quiet -- Cargo.toml Cargo.lock crates/nativeinfer-spike-contract/Cargo.toml crates/nativeinfer-spike-contract/tests/fixtures/downstream-workspace/Cargo.lock
+git diff --cached --quiet -- Cargo.toml Cargo.lock crates/nativeinfer-spike-contract/Cargo.toml crates/nativeinfer-spike-contract/tests/fixtures/downstream-workspace/Cargo.lock
 test "$RED_FAILURES" -eq 0
 ```
 
 Expected: FAIL because canonical writer/hash entrypoints do not exist. The expected
 digest must be a literal reviewed golden, not generated by the implementation under
-test. Any `sha2` manifest/lock drift before this observed API diagnostic invalidates
-the RED and requires restarting Task 4 from its Task 3 savepoint.
+test. The report records the Task 3 savepoint, the isolated-archive command, the
+absent-writer diagnostic, and before/after equality for all four manifest/lock blobs.
+Any implementation file beyond the three RED scaffolding files or any `sha2` manifest/
+lock drift before this observed API diagnostic invalidates the RED and requires this
+clean replay again.
 
 - [ ] **Step 3: Review `sha2`, then update manifests and both locks**
 
@@ -1152,23 +1229,54 @@ Record the selected `sha2 0.11.0` source, Rust 1.96 compatibility, transitive tr
 license expression, and exact lock resolution. If that review fails, stop and return
 to Main; do not silently choose another crypto crate or write SHA-256 locally. Only
 after Step 2 RED is recorded, add the exact workspace/crate dependency, let Cargo
-update the root and nested downstream lockfiles once, and inspect both complete diffs:
+update the root and nested downstream lockfiles, and inspect both complete diffs. Then
+replay those two manifest edits and both Cargo lock updates from the same Task 3
+savepoint in a fresh isolated `git archive`. The final root `Cargo.toml`, root
+`Cargo.lock`, contract `Cargo.toml`, and nested downstream `Cargo.lock` must be
+byte-identical between the implementation tree and replay; copying either updated lock
+into the replay is forbidden.
 
 ```sh
 set -euo pipefail
 NATIVEINFER_PHASE2_TARGET="${TMPDIR:-/tmp}/nativeinfer-phase2-task-04-dependency-review-target"
 export NATIVEINFER_PHASE2_TARGET
 DOWNSTREAM_MANIFEST="crates/nativeinfer-spike-contract/tests/fixtures/downstream-workspace/Cargo.toml"
-CARGO_TARGET_DIR="$NATIVEINFER_PHASE2_TARGET" cargo check -p nativeinfer-spike-contract --lib
-CARGO_TARGET_DIR="$NATIVEINFER_PHASE2_TARGET" cargo check --manifest-path "$DOWNSTREAM_MANIFEST" --offline
-CARGO_TARGET_DIR="$NATIVEINFER_PHASE2_TARGET" cargo tree -p nativeinfer-spike-contract -i sha2@0.11.0 >"$NATIVEINFER_PHASE2_TARGET/sha2-tree.txt"
+TASK3_SAVEPOINT="$(git rev-parse HEAD)"
+mkdir -p "$NATIVEINFER_PHASE2_TARGET"
+REPLAY_ROOT="$(mktemp -d "$NATIVEINFER_PHASE2_TARGET/task-3-sha2-replay-XXXXXXXX")"
+CARGO_TARGET_DIR="$NATIVEINFER_PHASE2_TARGET/current-target" cargo check -p nativeinfer-spike-contract --lib
+CARGO_TARGET_DIR="$NATIVEINFER_PHASE2_TARGET/current-target" cargo check --manifest-path "$DOWNSTREAM_MANIFEST" --offline
+git archive "$TASK3_SAVEPOINT" | tar -x -C "$REPLAY_ROOT"
+cp Cargo.toml "$REPLAY_ROOT/Cargo.toml"
+cp crates/nativeinfer-spike-contract/Cargo.toml \
+  "$REPLAY_ROOT/crates/nativeinfer-spike-contract/Cargo.toml"
+(
+  cd "$REPLAY_ROOT"
+  CARGO_TARGET_DIR="$NATIVEINFER_PHASE2_TARGET/replay-target" \
+    cargo check -p nativeinfer-spike-contract --lib --offline
+  CARGO_TARGET_DIR="$NATIVEINFER_PHASE2_TARGET/replay-target" \
+    cargo check --manifest-path "$DOWNSTREAM_MANIFEST" --offline
+)
+for REPLAY_PATH in \
+  Cargo.toml \
+  Cargo.lock \
+  crates/nativeinfer-spike-contract/Cargo.toml \
+  crates/nativeinfer-spike-contract/tests/fixtures/downstream-workspace/Cargo.lock
+do
+  cmp -s "$REPLAY_PATH" "$REPLAY_ROOT/$REPLAY_PATH"
+done
+CARGO_TARGET_DIR="$NATIVEINFER_PHASE2_TARGET/current-target" cargo tree \
+  -p nativeinfer-spike-contract -i sha2@0.11.0 --locked \
+  >"$NATIVEINFER_PHASE2_TARGET/sha2-tree.txt"
 rg -F -q 'sha2 v0.11.0' "$NATIVEINFER_PHASE2_TARGET/sha2-tree.txt"
 git diff --check
 ```
 
 Expected: PASS; both lockfiles contain the reviewed exact resolution, the license/MSRV
-record is complete, and subsequent commands return to `--locked`/`--offline` where
-applicable. This dependency step is not canonical-writer GREEN.
+record is complete, the four manifest/lock files are byte-equal to the clean-savepoint
+Cargo replay, and subsequent commands use `--locked`/`--offline` where applicable.
+The report records the Task 3 savepoint and hashes for all four pairs. This dependency
+step is not canonical-writer GREEN.
 
 - [ ] **Step 4: Implement bounded canonical output and hashing**
 
@@ -1179,7 +1287,9 @@ ceiling; do not reuse S0 state. Checked overflow or count above the ceiling retu
 `RES-CANONICAL` at `/$resource` before output allocation. Provide only the crate-private
 test seam that substitutes a limit at this counter/writer boundary: `actual_len`
 succeeds and `actual_len - 1` fails with the same triple and zero allocation. After an
-accepted count, make one checked exact reserve; reserve failure returns no prefix.
+accepted count, make one checked exact reserve; reserve failure returns no prefix. The
+counter must reject the joint-local-max Run before allocating or sorting any temporary
+set view, so both the sort-view and output-allocation spies remain zero.
 Write fixed ASCII keys/validated values directly in declaration order and sort only
 bounded temporary views for declared sets. Return no partial bytes. Hash only bytes
 that the exact comparator has proven canonical or the writer produced; otherwise
@@ -1209,17 +1319,47 @@ goldens are re-reviewed.
 set -euo pipefail
 NATIVEINFER_PHASE2_TARGET="${TMPDIR:-/tmp}/nativeinfer-phase2-task-04-savepoint-target"
 export NATIVEINFER_PHASE2_TARGET
-git add Cargo.toml Cargo.lock crates/nativeinfer-spike-contract
+mkdir -p "$NATIVEINFER_PHASE2_TARGET"
+git add -- \
+  Cargo.toml \
+  Cargo.lock \
+  crates/nativeinfer-spike-contract/Cargo.toml \
+  crates/nativeinfer-spike-contract/tests/fixtures/downstream-workspace/Cargo.lock \
+  crates/nativeinfer-spike-contract/src/canonical.rs \
+  crates/nativeinfer-spike-contract/src/canonical/tests.rs \
+  crates/nativeinfer-spike-contract/src/lib.rs
+EXPECTED_STAGED="$NATIVEINFER_PHASE2_TARGET/expected-staged.txt"
+ACTUAL_STAGED="$NATIVEINFER_PHASE2_TARGET/actual-staged.txt"
+printf '%s\n' \
+  Cargo.toml \
+  Cargo.lock \
+  crates/nativeinfer-spike-contract/Cargo.toml \
+  crates/nativeinfer-spike-contract/tests/fixtures/downstream-workspace/Cargo.lock \
+  crates/nativeinfer-spike-contract/src/canonical.rs \
+  crates/nativeinfer-spike-contract/src/canonical/tests.rs \
+  crates/nativeinfer-spike-contract/src/lib.rs \
+  | LC_ALL=C sort >"$EXPECTED_STAGED"
+git diff --cached --name-only \
+  | LC_ALL=C sort >"$ACTUAL_STAGED"
+cmp -s "$EXPECTED_STAGED" "$ACTUAL_STAGED"
 git commit -m "feat(evidence): add canonical JSON hashing"
 ```
 
 - [ ] **Step 7: Submit the Task 4 report and obtain all reviews**
 
 Validator checks every schema order, literal digest, private-limit
-`actual_len`/`actual_len - 1`, and largest-reachable ceiling witness. Rust checks the
-non-allocating counter, checked overflow, single fallible reserve, no partial buffers,
-integer formatting, and dependency scope. Security checks hash preimage ownership,
-resource failures, and supply-chain evidence. All three must PASS.
+`actual_len`/`actual_len - 1`, and every smallest-root field/variant/collection witness
+against its independent test-owned exact count. It separately verifies the joint-local-
+max Run's runner/model/runtime/used-conversion/two-source ownership, 1,536 mutually
+distinct component/source artifact refs, and exact selected-to-used-conversion
+ref/digest/size reuse before its exact seven-substructure subtotal of 8,591,274
+bytes/43,969 nodes, then the complete-root oracle's bytes `> 8,388,608`, nodes
+`<= 131,072`, and depth `<= 32`.
+Rust checks oracle independence, the non-allocating production counter, checked
+overflow, single fallible reserve, no partial buffers, integer formatting, and
+dependency scope. Security checks S10 `RES-CANONICAL` at `/$resource`, zero sort/output
+allocation and prefix, hash preimage ownership, resource failures, the Task 3 clean-
+baseline dependency replay, and supply-chain evidence. All three must PASS.
 
 ---
 
@@ -1408,10 +1548,19 @@ and reaches only the expected S10 noncanonical result, while one extra byte sele
 `RES-DOCUMENT` before every parse/allocation spy. Separately, for every root canonical
 writer, apply the crate-private counter limit: `actual_len` succeeds and
 `actual_len - 1` selects `RES-CANONICAL` at `/$resource` with zero output allocation
-or prefix. A generated maximum-reachable schema witness must prove each root remains
-within its production ceiling; no naturally valid root is required to fill it. Include
+or prefix. Vary each field, variant, and collection boundary separately in its smallest
+otherwise-legal root and compare it with a test-owned independent exact counter; do not
+combine unrelated maxima or assert a global product bound. Separately reuse Task 4's
+joint-local-max Run oracle with its exact runner/model/runtime/used-conversion/two-
+source ownership: the six component/source sets contain 1,536 mutually distinct
+artifact refs, while the 256 internally distinct selected entries exactly reuse the
+used-conversion ref/digest/size tuples. Its seven substructures are exactly 8,591,274
+bytes/43,969 nodes and only lower-bound the full root; full bytes exceed 8,388,608 while
+full nodes remain at most 131,072 and depth at most 32, so S10 returns
+`RES-CANONICAL` at `/$resource` with zero sort/output allocation or prefix. Include
 checked-size overflow, an escaped string whose encoded source is exactly 4,096 bytes
-between quotes and the 4,097-byte case, and post-count canonical-buffer reserve failure.
+between quotes and the 4,097-byte case, and post-count canonical-buffer reserve
+failure.
 Equivalent wire- and Draft-promoted documents must select the same canonical-resource
 triple; raw S0 has no Draft analogue.
 
@@ -1603,8 +1752,10 @@ It also checks all 14 constructor/accessor signatures, both 57-type catalog proj
 the eight-type run promotion graph, every root/error getter, the disjoint
 primitive-invalid mapping versus constructible field-specific parity layers, and
 downstream diagnostics. It separately checks the public-parser S0 exact/max+1 results
-and root-writer private-limit/maximum-reachable cases without treating raw limits as
-canonical lengths.
+and root-writer private limits, every smallest-root independent boundary count, and the
+S9-valid joint-local-max oversized Run's exact selected-to-used-conversion tuple reuse
+and complete-root/S10 zero-allocation result without treating raw limits or the seven-
+part subtotal as complete canonical lengths.
 Rust checks opaque construction, exhaustive enums, bottom-up promotion, typed accessor
 returns, and sorting without panic. Security checks resource-before-allocation, no
 rejected-value/error-source leakage, contextual path namespace ownership, forbidden
@@ -3162,8 +3313,14 @@ for:
   strictly greater than `MAX`; iterator item 4096/4097 and candidate-source
   `MAX`/`MAX + 1` make that boundary explicit. Separately pin raw-root S0 exact/max+1
   with legal JSON plus trailing whitespace; root canonical private-limit
-  `actual_len`/`actual_len - 1`, largest-reachable ceiling, checked overflow, and
-  post-count reserve; full-envelope export private-limit/production-limit/overflow/
+  `actual_len`/`actual_len - 1`, per-field/variant/collection smallest-root independent
+  exact counts, the joint-local-max Run's six runner/model/runtime/used-conversion/two-
+  source sets with 1,536 mutually distinct artifact refs and its 256 internally
+  distinct selected entries exactly reusing used-conversion ref/digest/size tuples,
+  exact 8,591,274-byte/43,969-node seven-part subtotal, and complete-root bytes
+  `> 8,388,608`/nodes `<= 131,072`/depth `<= 32` with S10 zero sort/output allocation or
+  prefix, checked overflow, and post-count reserve;
+  full-envelope export private-limit/production-limit/overflow/
   reserve; commit-probe byte 65,537 and 65,537/65,538-call sequences with every
   `Interrupted` counted; recorded-artifact N/N+1; and deterministic `try_reserve`
   failure hooks;
