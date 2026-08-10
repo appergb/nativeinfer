@@ -1,0 +1,41 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "nativeinfer-phase2-downstream-contract"
+version = "0.0.0"
+edition = "2024"
+publish = false
+autobins = false
+
+[dependencies]
+nativeinfer-core = { path = "../../../../nativeinfer-core" }
+nativeinfer-spike-contract = { path = "../../.." }
+serde = "=1.0.229"
+
+[features]
+raw-portable-privacy = []
+
+[[bin]]
+name = "downstream-public-surface"
+path = "src/main.rs"
+
+[[bin]]
+name = "raw-scalar"
+path = "compile-fail/raw_scalar.rs"
+
+[[bin]]
+name = "raw-portable-path"
+path = "compile-fail/raw_portable_path.rs"
+
+[[bin]]
+name = "portable-value-traits"
+path = "compile-fail/portable_value_traits.rs"
+
+[[bin]]
+name = "portable-identity-serde"
+path = "compile-fail/portable_identity_serde.rs"
+
+[[bin]]
+name = "portable-error-detail"
+path = "compile-fail/portable_error_detail.rs"

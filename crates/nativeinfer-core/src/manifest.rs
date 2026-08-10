@@ -5,6 +5,8 @@
 
 use serde::{Deserialize, de::DeserializeOwned};
 
+use crate::portable::ValidatedPortablePath;
+
 /// Operating system named by a runtime platform selector.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -381,14 +383,17 @@ fn validate_artifacts(raw_artifacts: Vec<RawArtifact>) -> Result<Vec<Artifact>, 
         return Err(ManifestError::MissingField { field: "artifacts" });
     }
 
-    let artifacts: Vec<Artifact> = raw_artifacts
+    let validated_artifacts: Vec<(Artifact, ValidatedPortablePath)> = raw_artifacts
         .into_iter()
         .map(|artifact| {
-            if !is_portable_path(&artifact.path) {
-                return Err(ManifestError::UnsafePath {
-                    path: artifact.path,
-                });
-            }
+            let validated_path = match ValidatedPortablePath::parse(&artifact.path) {
+                Ok(path) => path,
+                Err(_) => {
+                    return Err(ManifestError::UnsafePath {
+                        path: artifact.path,
+                    });
+                }
+            };
             if artifact.size_bytes == 0 {
                 return Err(ManifestError::InvalidSize {
                     path: artifact.path,
@@ -400,81 +405,32 @@ fn validate_artifacts(raw_artifacts: Vec<RawArtifact>) -> Result<Vec<Artifact>, 
                 });
             }
 
-            Ok(Artifact {
-                path: artifact.path,
-                size_bytes: artifact.size_bytes,
-                sha256: artifact.sha256,
-            })
+            Ok((
+                Artifact {
+                    path: artifact.path,
+                    size_bytes: artifact.size_bytes,
+                    sha256: artifact.sha256,
+                },
+                validated_path,
+            ))
         })
         .collect::<Result<_, _>>()?;
 
-    let mut paths = std::collections::BTreeSet::new();
-    for artifact in &artifacts {
-        if !paths.insert(artifact.path.to_ascii_lowercase()) {
-            return Err(ManifestError::DuplicatePath {
-                path: artifact.path.clone(),
-            });
+    {
+        let mut paths = std::collections::BTreeSet::new();
+        for (artifact, validated_path) in &validated_artifacts {
+            if !paths.insert(validated_path.identity_key()) {
+                return Err(ManifestError::DuplicatePath {
+                    path: artifact.path.clone(),
+                });
+            }
         }
     }
 
-    Ok(artifacts)
-}
-
-fn is_portable_path(path: &str) -> bool {
-    !path.is_empty()
-        && !path.starts_with('/')
-        && !path.starts_with('\\')
-        && !path.contains('\\')
-        && !path.contains(':')
-        && path.split('/').all(is_portable_path_segment)
-}
-
-fn is_portable_path_segment(segment: &str) -> bool {
-    !segment.is_empty()
-        && segment.is_ascii()
-        && segment != "."
-        && segment != ".."
-        && !segment.starts_with(' ')
-        && !segment.ends_with(['.', ' '])
-        && !segment.chars().any(|character| {
-            character.is_control() || matches!(character, '<' | '>' | '"' | '|' | '?' | '*')
-        })
-        && !is_windows_reserved_device_name(segment)
-}
-
-fn is_windows_reserved_device_name(segment: &str) -> bool {
-    let basename = segment.split_once('.').map_or(segment, |(name, _)| name);
-    matches!(
-        basename.to_ascii_uppercase().as_str(),
-        "CON"
-            | "PRN"
-            | "AUX"
-            | "NUL"
-            | "COM1"
-            | "COM2"
-            | "COM3"
-            | "COM4"
-            | "COM5"
-            | "COM6"
-            | "COM7"
-            | "COM8"
-            | "COM9"
-            | "COM¹"
-            | "COM²"
-            | "COM³"
-            | "LPT1"
-            | "LPT2"
-            | "LPT3"
-            | "LPT4"
-            | "LPT5"
-            | "LPT6"
-            | "LPT7"
-            | "LPT8"
-            | "LPT9"
-            | "LPT¹"
-            | "LPT²"
-            | "LPT³"
-    )
+    Ok(validated_artifacts
+        .into_iter()
+        .map(|(artifact, _)| artifact)
+        .collect())
 }
 
 fn is_lower_hex(value: &str, length: usize) -> bool {
