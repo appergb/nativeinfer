@@ -1,0 +1,12 @@
+[package]
+name = "nativeinfer-spike-contract"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+nativeinfer-core = { path = "../nativeinfer-core" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

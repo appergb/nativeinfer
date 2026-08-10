@@ -1,5 +1,9 @@
 [workspace]
-members = ["crates/nativeinfer-core", "crates/nativeinfer-service"]
+members = [
+    "crates/nativeinfer-core",
+    "crates/nativeinfer-service",
+    "crates/nativeinfer-spike-contract",
+]
 resolver = "3"
 
 [workspace.package]
