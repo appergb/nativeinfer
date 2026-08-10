@@ -4,7 +4,12 @@ use std::fmt;
 pub struct EvidenceError {
     code: &'static str,
     summary: &'static str,
-    pointer: String,
+    pointer: ErrorPointer,
+}
+
+enum ErrorPointer {
+    Static(&'static str),
+    Owned(String),
 }
 
 impl EvidenceError {
@@ -20,7 +25,30 @@ impl EvidenceError {
 
     /// Returns the schema-owned safe pointer.
     pub fn pointer(&self) -> &str {
-        &self.pointer
+        match &self.pointer {
+            ErrorPointer::Static(pointer) => pointer,
+            ErrorPointer::Owned(pointer) => pointer,
+        }
+    }
+
+    pub(crate) const fn fixed(
+        code: &'static str,
+        summary: &'static str,
+        pointer: &'static str,
+    ) -> Self {
+        Self {
+            code,
+            summary,
+            pointer: ErrorPointer::Static(pointer),
+        }
+    }
+
+    pub(crate) fn owned(code: &'static str, summary: &'static str, pointer: String) -> Self {
+        Self {
+            code,
+            summary,
+            pointer: ErrorPointer::Owned(pointer),
+        }
     }
 }
 
@@ -30,7 +58,7 @@ impl fmt::Debug for EvidenceError {
             .debug_struct("EvidenceError")
             .field("code", &self.code)
             .field("summary", &self.summary)
-            .field("pointer", &self.pointer)
+            .field("pointer", &self.pointer())
             .finish()
     }
 }
@@ -47,14 +75,14 @@ impl std::error::Error for EvidenceError {}
 mod tests {
     use std::error::Error;
 
-    use super::EvidenceError;
+    use super::{ErrorPointer, EvidenceError};
 
     #[test]
     fn evidence_error_exposes_only_its_selected_safe_triple() {
         let error = EvidenceError {
             code: "evidence.invalid_value",
             summary: "evidence value is invalid",
-            pointer: "/field".to_owned(),
+            pointer: ErrorPointer::Owned("/field".to_owned()),
         };
 
         let code: &'static str = error.code();

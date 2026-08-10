@@ -6,6 +6,62 @@ pub(crate) const MAX_EVIDENCE_ARTIFACT_STORAGE_KEY_BYTES: usize = 240;
 pub(crate) const MAX_EVIDENCE_ARTIFACT_STORAGE_KEY_SEGMENTS: usize = 16;
 pub(crate) const MAX_LANGUAGE_TAG_BYTES: usize = 35;
 
+#[allow(
+    dead_code,
+    reason = "shared by the Task 3 wire audit and Task 5 promotion"
+)]
+pub(crate) mod wire {
+    pub(crate) const MAX_FIXTURE_DOCUMENT_RAW_BYTES: usize = 1_048_576;
+    pub(crate) const MAX_POLICY_DOCUMENT_RAW_BYTES: usize = 1_048_576;
+    pub(crate) const MAX_RUN_DOCUMENT_RAW_BYTES: usize = 8_388_608;
+    pub(crate) const MAX_INDEX_DOCUMENT_RAW_BYTES: usize = 65_536;
+    pub(crate) const MAX_WIRE_DEPTH: usize = 32;
+    pub(crate) const MAX_WIRE_NODES: usize = 131_072;
+    pub(crate) const MAX_WIRE_OBJECT_MEMBERS: usize = 256;
+    pub(crate) const MAX_WIRE_ARRAY_ITEMS: usize = 4_096;
+    pub(crate) const MAX_WIRE_ENCODED_STRING_BYTES: usize = 4_096;
+    pub(crate) const MAX_WIRE_NUMBER_BYTES: usize = 32;
+
+    pub(crate) const MIN_RUN_SUBJECTS: usize = 1;
+    pub(crate) const MAX_RUN_SUBJECTS: usize = 64;
+    pub(crate) const MIN_RUN_COMPONENT_ACQUISITIONS: usize = 1;
+    pub(crate) const MAX_RUN_COMPONENT_ACQUISITIONS: usize = 256;
+    pub(crate) const MIN_RUN_INVOCATIONS: usize = 1;
+    pub(crate) const MAX_RUN_INVOCATIONS: usize = 4_096;
+    pub(crate) const MIN_RUN_SCENARIOS: usize = 1;
+    pub(crate) const MAX_RUN_SCENARIOS: usize = 4_096;
+    pub(crate) const MIN_RUN_EVIDENCE_ARTIFACTS: usize = 0;
+    pub(crate) const MAX_RUN_EVIDENCE_ARTIFACTS: usize = 4_096;
+    pub(crate) const MIN_LANGUAGE_TAGS: usize = 1;
+    pub(crate) const MAX_LANGUAGE_TAGS: usize = 64;
+    pub(crate) const MIN_COMPONENT_ARTIFACTS: usize = 1;
+    pub(crate) const MAX_COMPONENT_ARTIFACTS: usize = 256;
+    pub(crate) const MIN_SOURCE_ARTIFACTS: usize = 1;
+    pub(crate) const MAX_SOURCE_ARTIFACTS: usize = 256;
+    pub(crate) const MIN_SELECTED_EXECUTION_ARTIFACTS: usize = 1;
+    pub(crate) const MAX_SELECTED_EXECUTION_ARTIFACTS: usize = 256;
+    pub(crate) const MIN_SUBJECT_SOURCES: usize = 1;
+    pub(crate) const MAX_SUBJECT_SOURCES: usize = 64;
+    pub(crate) const MIN_RECIPE_INPUT_DIGESTS: usize = 1;
+    pub(crate) const MAX_RECIPE_INPUT_DIGESTS: usize = 256;
+    pub(crate) const MIN_BUILD_RECIPE_OPTIONS: usize = 0;
+    pub(crate) const MAX_BUILD_RECIPE_OPTIONS: usize = 128;
+    pub(crate) const MIN_ACQUISITION_TOOLCHAINS: usize = 1;
+    pub(crate) const MAX_ACQUISITION_TOOLCHAINS: usize = 64;
+    pub(crate) const MIN_ENVIRONMENT_MEMORY_POOLS: usize = 1;
+    pub(crate) const MAX_ENVIRONMENT_MEMORY_POOLS: usize = 64;
+    pub(crate) const MIN_ACCELERATORS: usize = 0;
+    pub(crate) const MAX_ACCELERATORS: usize = 32;
+    pub(crate) const MIN_MEMORY_POOL_ACCELERATOR_IDS: usize = 0;
+    pub(crate) const MAX_MEMORY_POOL_ACCELERATOR_IDS: usize = 32;
+    pub(crate) const MIN_INVOCATION_OPTIONS: usize = 0;
+    pub(crate) const MAX_INVOCATION_OPTIONS: usize = 64;
+    pub(crate) const MIN_EXECUTION_LEGS: usize = 1;
+    pub(crate) const MAX_EXECUTION_LEGS: usize = 2;
+    pub(crate) const MIN_LIFECYCLE_ITERATION_SAMPLES: usize = 1;
+    pub(crate) const MAX_LIFECYCLE_ITERATION_SAMPLES: usize = 4_096;
+}
+
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum AllocationSite {
     Sha256Digest,

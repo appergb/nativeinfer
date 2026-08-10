@@ -39,3 +39,19 @@ path = "compile-fail/portable_identity_serde.rs"
 [[bin]]
 name = "portable-error-detail"
 path = "compile-fail/portable_error_detail.rs"
+
+[[bin]]
+name = "document-literal"
+path = "compile-fail/document_literal.rs"
+
+[[bin]]
+name = "validated-derived-literal"
+path = "compile-fail/validated_derived_literal.rs"
+
+[[bin]]
+name = "derived-digest"
+path = "compile-fail/derived_digest.rs"
+
+[[bin]]
+name = "draft-serde"
+path = "compile-fail/draft_serde.rs"
