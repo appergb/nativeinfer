@@ -617,7 +617,7 @@ impl<'a> Parser<'a> {
                 return Err(invalid_json("/"));
             }
             self.skip_whitespace();
-            if self.peek().is_none_or(|byte| byte == b'}') {
+            if self.peek().is_none_or(|byte| matches!(byte, b'}' | b']')) {
                 self.leave_container();
                 return Err(invalid_json("/"));
             }
@@ -705,7 +705,7 @@ impl<'a> Parser<'a> {
                 return Err(invalid_json("/"));
             }
             self.skip_whitespace();
-            if self.peek().is_none_or(|byte| byte == b']') {
+            if self.peek().is_none_or(|byte| matches!(byte, b']' | b'}')) {
                 self.leave_container();
                 return Err(invalid_json("/"));
             }

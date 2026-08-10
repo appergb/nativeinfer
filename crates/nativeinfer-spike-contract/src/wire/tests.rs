@@ -185,6 +185,7 @@ fn a_trailing_comma_never_fabricates_an_over_limit_member_item_or_node() {
         .expect("generated object has a closing delimiter");
     for input in [
         format!("{members_without_close},}}"),
+        format!("{members_without_close},]"),
         format!("{members_without_close},"),
     ] {
         assert_error(
@@ -201,6 +202,7 @@ fn a_trailing_comma_never_fabricates_an_over_limit_member_item_or_node() {
         .expect("generated array has a closing delimiter");
     for input in [
         format!("{items_without_close},]"),
+        format!("{items_without_close},}}"),
         format!("{items_without_close},"),
     ] {
         assert_error(
