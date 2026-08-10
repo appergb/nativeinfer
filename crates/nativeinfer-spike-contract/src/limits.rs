@@ -27,8 +27,15 @@ pub(crate) fn copy_string(value: &str, site: AllocationSite) -> Result<String, A
     output
         .try_reserve(exact_bytes)
         .map_err(|_| AllocationFailure)?;
+    let capacity_after_reserve = output.capacity();
     output.push_str(value);
-    record_write(site, exact_bytes, output.capacity(), output.len());
+    record_write(
+        site,
+        exact_bytes,
+        capacity_after_reserve,
+        output.capacity(),
+        output.len(),
+    );
     Ok(output)
 }
 
@@ -43,14 +50,21 @@ fn should_fail(site: AllocationSite) -> bool {
 }
 
 #[cfg(not(test))]
-fn record_write(_: AllocationSite, _: usize, _: usize, _: usize) {}
+fn record_write(_: AllocationSite, _: usize, _: usize, _: usize, _: usize) {}
 
 #[cfg(test)]
-fn record_write(site: AllocationSite, requested: usize, capacity: usize, written: usize) {
+fn record_write(
+    site: AllocationSite,
+    requested: usize,
+    capacity_after_reserve: usize,
+    capacity_after_write: usize,
+    written: usize,
+) {
     test_support::record(ReservationObservation {
         site,
         requested,
-        capacity,
+        capacity_after_reserve,
+        capacity_after_write,
         written,
     });
 }
@@ -60,7 +74,8 @@ fn record_write(site: AllocationSite, requested: usize, capacity: usize, written
 pub(crate) struct ReservationObservation {
     pub(crate) site: AllocationSite,
     pub(crate) requested: usize,
-    pub(crate) capacity: usize,
+    pub(crate) capacity_after_reserve: usize,
+    pub(crate) capacity_after_write: usize,
     pub(crate) written: usize,
 }
 

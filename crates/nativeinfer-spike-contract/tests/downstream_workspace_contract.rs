@@ -3,6 +3,41 @@ use std::process::{Command, Output};
 use std::sync::{Mutex, OnceLock};
 
 static DOWNSTREAM_CHECK_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+static DOWNSTREAM_TARGET: OnceLock<PathBuf> = OnceLock::new();
+
+#[test]
+fn every_configuration_reuses_one_target_nested_under_the_outer_cargo_target() {
+    let executable = std::env::current_exe().expect("current test executable must resolve");
+    let artifact_target = executable
+        .parent()
+        .and_then(Path::parent)
+        .and_then(Path::parent)
+        .expect("test executable must be nested below the outer Cargo target")
+        .to_path_buf();
+    let outer_target = std::env::var_os("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .filter(|target| target.is_absolute())
+        .unwrap_or(artifact_target);
+    let expected = outer_target.join("nativeinfer-phase2-task-02-downstream");
+    let configurations = [
+        ("downstream-public-surface", "default"),
+        ("raw-scalar", "default"),
+        ("raw-portable-path", "default"),
+        ("raw-portable-path", "raw-portable-privacy"),
+        ("portable-value-traits", "default"),
+        ("portable-identity-serde", "default"),
+        ("portable-error-detail", "default"),
+    ];
+
+    for (bin, configuration) in configurations {
+        let actual = downstream_target(bin, configuration);
+        assert_eq!(
+            actual, expected,
+            "unexpected target for {bin}/{configuration}"
+        );
+        assert!(actual.starts_with(&outer_target));
+    }
+}
 
 #[test]
 fn primitive_surface() {
@@ -237,10 +272,25 @@ fn downstream_manifest() -> PathBuf {
 }
 
 fn downstream_target(bin: &str, configuration: &str) -> PathBuf {
-    std::env::temp_dir().join(format!(
-        "nativeinfer-phase2-task-02-downstream-{}-{bin}-{configuration}",
-        std::process::id(),
-    ))
+    let _ = (bin, configuration);
+    DOWNSTREAM_TARGET
+        .get_or_init(|| {
+            let outer_target = std::env::var_os("CARGO_TARGET_DIR")
+                .map(PathBuf::from)
+                .filter(|target| target.is_absolute())
+                .unwrap_or_else(|| {
+                    let executable =
+                        std::env::current_exe().expect("current test executable must resolve");
+                    executable
+                        .parent()
+                        .and_then(Path::parent)
+                        .and_then(Path::parent)
+                        .expect("test executable must be nested below the outer Cargo target")
+                        .to_path_buf()
+                });
+            outer_target.join("nativeinfer-phase2-task-02-downstream")
+        })
+        .clone()
 }
 
 fn combined_output(output: &Output) -> String {

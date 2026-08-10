@@ -130,22 +130,30 @@ fn resource_limit() -> PortablePathError {
 fn copy_exact(input: &str, site: ReserveSite) -> Result<String, PortablePathError> {
     let exact_bytes = input.len();
     let mut output = String::new();
-    reserve_exact(&mut output, exact_bytes, site)?;
+    let capacity_after_reserve = reserve_exact(&mut output, exact_bytes, site)?;
     output.push_str(input);
-    record_write(site, exact_bytes, output.capacity(), output.len());
+    record_write(
+        site,
+        exact_bytes,
+        capacity_after_reserve,
+        output.capacity(),
+        output.len(),
+    );
     Ok(output)
 }
 
 fn fold_exact(input: &str) -> Result<String, PortablePathError> {
     let exact_bytes = input.len();
     let mut output = String::new();
-    reserve_exact(&mut output, exact_bytes, ReserveSite::PathIdentity)?;
+    let capacity_after_reserve =
+        reserve_exact(&mut output, exact_bytes, ReserveSite::PathIdentity)?;
     for byte in input.bytes() {
         output.push(char::from(byte.to_ascii_lowercase()));
     }
     record_write(
         ReserveSite::PathIdentity,
         exact_bytes,
+        capacity_after_reserve,
         output.capacity(),
         output.len(),
     );
@@ -156,7 +164,7 @@ fn reserve_exact(
     output: &mut String,
     exact_bytes: usize,
     site: ReserveSite,
-) -> Result<(), PortablePathError> {
+) -> Result<usize, PortablePathError> {
     #[cfg(not(test))]
     let _ = site;
 
@@ -167,18 +175,26 @@ fn reserve_exact(
 
     output
         .try_reserve_exact(exact_bytes)
-        .map_err(|_| resource_limit())
+        .map_err(|_| resource_limit())?;
+    Ok(output.capacity())
 }
 
 #[cfg(not(test))]
-fn record_write(_: ReserveSite, _: usize, _: usize, _: usize) {}
+fn record_write(_: ReserveSite, _: usize, _: usize, _: usize, _: usize) {}
 
 #[cfg(test)]
-fn record_write(site: ReserveSite, requested: usize, capacity: usize, written: usize) {
+fn record_write(
+    site: ReserveSite,
+    requested: usize,
+    capacity_after_reserve: usize,
+    capacity_after_write: usize,
+    written: usize,
+) {
     test_support::record(ReservationObservation {
         site,
         requested,
-        capacity,
+        capacity_after_reserve,
+        capacity_after_write,
         written,
     });
 }
@@ -226,7 +242,8 @@ fn is_windows_reserved_device_name(segment: &str) -> bool {
 struct ReservationObservation {
     site: ReserveSite,
     requested: usize,
-    capacity: usize,
+    capacity_after_reserve: usize,
+    capacity_after_write: usize,
     written: usize,
 }
 
@@ -331,13 +348,15 @@ mod tests {
             matches!(observation.site, ReserveSite::PathSpelling)
                 && observation.requested == "Models/Model.bin".len()
                 && observation.written == observation.requested
-                && observation.capacity >= observation.requested
+                && observation.requested <= observation.capacity_after_reserve
+                && observation.capacity_after_write == observation.capacity_after_reserve
         }));
         assert!(observations.iter().any(|observation| {
             matches!(observation.site, ReserveSite::PathIdentity)
                 && observation.requested == "Models/Model.bin".len()
                 && observation.written == observation.requested
-                && observation.capacity >= observation.requested
+                && observation.requested <= observation.capacity_after_reserve
+                && observation.capacity_after_write == observation.capacity_after_reserve
         }));
 
         let first_identity = path.identity_key();
@@ -355,7 +374,11 @@ mod tests {
         assert!(matches!(observation.site, ReserveSite::SegmentSpelling));
         assert_eq!(observation.requested, "model.bin".len());
         assert_eq!(observation.written, observation.requested);
-        assert!(observation.capacity >= observation.requested);
+        assert!(observation.requested <= observation.capacity_after_reserve);
+        assert_eq!(
+            observation.capacity_after_write,
+            observation.capacity_after_reserve
+        );
     }
 
     #[test]

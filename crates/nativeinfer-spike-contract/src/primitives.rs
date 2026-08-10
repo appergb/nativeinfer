@@ -235,10 +235,9 @@ impl SafeReferenceId {
 impl PortablePathSegmentId {
     /// Parses a bounded lowercase identifier that is one portable segment.
     pub fn parse(value: &str) -> Result<Self, PrimitiveBuildError> {
-        if !is_portable_segment_id_spelling(value) {
-            return Err(PrimitiveBuildError::InvalidPortableRef);
-        }
-        parse_foundation_segment(value).map(Self)
+        parse_portable_path_segment_id_with(value, |value| {
+            ValidatedPortablePathSegment::parse(value).map_err(|error| error.kind())
+        })
     }
 
     /// Returns the exact validated spelling.
@@ -250,7 +249,9 @@ impl PortablePathSegmentId {
 impl PortableRelativeRef {
     /// Parses a shared Foundation portable relative path.
     pub fn parse(value: &str) -> Result<Self, PrimitiveBuildError> {
-        parse_foundation_path(value).map(Self)
+        parse_portable_relative_ref_with(value, |value| {
+            ValidatedPortablePath::parse(value).map_err(|error| error.kind())
+        })
     }
 
     /// Returns the exact validated spelling.
@@ -267,10 +268,9 @@ impl PortableRelativeRef {
 impl EvidenceArtifactStorageKey {
     /// Parses a context-free evidence artifact storage key.
     pub fn parse(value: &str) -> Result<Self, PrimitiveBuildError> {
-        if !storage_key_preflight(value) {
-            return Err(PrimitiveBuildError::InvalidPortableRef);
-        }
-        PortableRelativeRef::parse(value).map(Self)
+        parse_evidence_artifact_storage_key_with(value, |value| {
+            ValidatedPortablePath::parse(value).map_err(|error| error.kind())
+        })
     }
 
     /// Returns the exact validated spelling.
@@ -298,43 +298,37 @@ fn copy_value(value: &str, site: AllocationSite) -> Result<String, PrimitiveBuil
     copy_string(value, site).map_err(|_| PrimitiveBuildError::ResourceLimit)
 }
 
-fn parse_foundation_segment(
+fn parse_portable_path_segment_id_with(
     value: &str,
-) -> Result<ValidatedPortablePathSegment, PrimitiveBuildError> {
-    foundation_segment_result(value).map_err(map_portable_error_kind)
-}
-
-fn foundation_segment_result(
-    value: &str,
-) -> Result<ValidatedPortablePathSegment, PortablePathErrorKind> {
-    let segment = ValidatedPortablePathSegment::parse(value).map_err(|error| error.kind())?;
-
-    #[cfg(test)]
-    if foundation_test_support::should_fail(FoundationReserveSite::SegmentSpelling) {
-        return Err(PortablePathErrorKind::ResourceLimit);
+    parse_segment: impl FnOnce(&str) -> Result<ValidatedPortablePathSegment, PortablePathErrorKind>,
+) -> Result<PortablePathSegmentId, PrimitiveBuildError> {
+    if !is_portable_segment_id_spelling(value) {
+        return Err(PrimitiveBuildError::InvalidPortableRef);
     }
 
-    Ok(segment)
+    parse_segment(value)
+        .map(PortablePathSegmentId)
+        .map_err(map_portable_error_kind)
 }
 
-fn parse_foundation_path(value: &str) -> Result<ValidatedPortablePath, PrimitiveBuildError> {
-    foundation_path_result(value).map_err(map_portable_error_kind)
+fn parse_portable_relative_ref_with(
+    value: &str,
+    parse_path: impl FnOnce(&str) -> Result<ValidatedPortablePath, PortablePathErrorKind>,
+) -> Result<PortableRelativeRef, PrimitiveBuildError> {
+    parse_path(value)
+        .map(PortableRelativeRef)
+        .map_err(map_portable_error_kind)
 }
 
-fn foundation_path_result(value: &str) -> Result<ValidatedPortablePath, PortablePathErrorKind> {
-    let path = ValidatedPortablePath::parse(value).map_err(|error| error.kind())?;
-
-    #[cfg(test)]
-    for site in [
-        FoundationReserveSite::PathSpelling,
-        FoundationReserveSite::PathIdentity,
-    ] {
-        if foundation_test_support::should_fail(site) {
-            return Err(PortablePathErrorKind::ResourceLimit);
-        }
+fn parse_evidence_artifact_storage_key_with(
+    value: &str,
+    parse_path: impl FnOnce(&str) -> Result<ValidatedPortablePath, PortablePathErrorKind>,
+) -> Result<EvidenceArtifactStorageKey, PrimitiveBuildError> {
+    if !storage_key_preflight(value) {
+        return Err(PrimitiveBuildError::InvalidPortableRef);
     }
 
-    Ok(path)
+    parse_portable_relative_ref_with(value, parse_path).map(EvidenceArtifactStorageKey)
 }
 
 fn is_lower_hex(value: &str, exact_bytes: usize) -> bool {
@@ -425,60 +419,15 @@ fn map_portable_error_kind(kind: PortablePathErrorKind) -> PrimitiveBuildError {
 }
 
 #[cfg(test)]
-#[derive(Clone, Copy, Eq, PartialEq)]
-enum FoundationReserveSite {
-    SegmentSpelling,
-    PathSpelling,
-    PathIdentity,
-}
-
-#[cfg(test)]
-mod foundation_test_support {
-    use std::cell::RefCell;
-
-    use super::FoundationReserveSite;
-
-    thread_local! {
-        static FAIL_NEXT: RefCell<Option<FoundationReserveSite>> = const { RefCell::new(None) };
-    }
-
-    pub(super) struct FailureGuard {
-        previous: Option<FoundationReserveSite>,
-    }
-
-    impl Drop for FailureGuard {
-        fn drop(&mut self) {
-            FAIL_NEXT.with(|site| *site.borrow_mut() = self.previous.take());
-        }
-    }
-
-    pub(super) fn fail_next(site: FoundationReserveSite) -> FailureGuard {
-        let previous = FAIL_NEXT.with(|next| next.borrow_mut().replace(site));
-        FailureGuard { previous }
-    }
-
-    pub(super) fn should_fail(site: FoundationReserveSite) -> bool {
-        FAIL_NEXT.with(|next| {
-            if *next.borrow() == Some(site) {
-                *next.borrow_mut() = None;
-                true
-            } else {
-                false
-            }
-        })
-    }
-}
-
-#[cfg(test)]
 mod tests {
     use std::error::Error;
 
     use nativeinfer_core::portable::PortablePathErrorKind;
 
     use super::{
-        EvidenceArtifactStorageKey, FoundationReserveSite, ImmutableRevision, LanguageTag,
-        OpaqueId, PortablePathSegmentId, PortableRelativeRef, PrimitiveBuildError, SafeReferenceId,
-        SafeToken, Sha256Digest, foundation_test_support, map_portable_error_kind,
+        ImmutableRevision, LanguageTag, OpaqueId, PrimitiveBuildError, SafeReferenceId, SafeToken,
+        Sha256Digest, map_portable_error_kind, parse_evidence_artifact_storage_key_with,
+        parse_portable_path_segment_id_with, parse_portable_relative_ref_with,
     };
     use crate::limits::{AllocationSite, test_support};
 
@@ -532,7 +481,11 @@ mod tests {
         }
         for observation in &observations {
             assert_eq!(observation.written, observation.requested);
-            assert!(observation.capacity >= observation.requested);
+            assert!(observation.requested <= observation.capacity_after_reserve);
+            assert_eq!(
+                observation.capacity_after_write,
+                observation.capacity_after_reserve
+            );
         }
 
         let _ = digest.as_str();
@@ -561,35 +514,45 @@ mod tests {
     }
 
     #[test]
-    fn evidence_path_constructors_map_each_foundation_reservation_failure() {
-        assert_foundation_resource_limit(FoundationReserveSite::SegmentSpelling, || {
-            PortablePathSegmentId::parse("segment")
+    fn evidence_path_constructors_map_preallocation_adapter_failures() {
+        assert_foundation_resource_limit(|| {
+            parse_portable_path_segment_id_with("segment", |_| {
+                Err(PortablePathErrorKind::ResourceLimit)
+            })
         });
-
-        for site in [
-            FoundationReserveSite::PathSpelling,
-            FoundationReserveSite::PathIdentity,
-        ] {
-            assert_foundation_resource_limit(site, || PortableRelativeRef::parse("r/x"));
-            assert_foundation_resource_limit(site, || EvidenceArtifactStorageKey::parse("r/x"));
-        }
+        assert_foundation_resource_limit(|| {
+            parse_portable_relative_ref_with("r/x", |_| Err(PortablePathErrorKind::ResourceLimit))
+        });
+        assert_foundation_resource_limit(|| {
+            parse_evidence_artifact_storage_key_with("r/x", |_| {
+                Err(PortablePathErrorKind::ResourceLimit)
+            })
+        });
     }
 
     #[test]
-    fn injected_foundation_failure_does_not_override_lexical_rejection() {
-        let _failure = foundation_test_support::fail_next(FoundationReserveSite::SegmentSpelling);
-        let segment_error = match PortablePathSegmentId::parse("a/b") {
+    fn preflight_invalid_segment_and_storage_key_skip_the_foundation_adapter() {
+        let mut segment_adapter_called = false;
+        let segment_error = match parse_portable_path_segment_id_with("a/b", |_| {
+            segment_adapter_called = true;
+            Err(PortablePathErrorKind::ResourceLimit)
+        }) {
             Ok(_) => panic!("invalid segment unexpectedly constructed"),
             Err(error) => error,
         };
         assert_eq!(segment_error, PrimitiveBuildError::InvalidPortableRef);
+        assert!(!segment_adapter_called);
 
-        let _failure = foundation_test_support::fail_next(FoundationReserveSite::PathIdentity);
-        let path_error = match PortableRelativeRef::parse("a/../b") {
-            Ok(_) => panic!("invalid path unexpectedly constructed"),
+        let mut storage_adapter_called = false;
+        let storage_error = match parse_evidence_artifact_storage_key_with("runs/x", |_| {
+            storage_adapter_called = true;
+            Err(PortablePathErrorKind::ResourceLimit)
+        }) {
+            Ok(_) => panic!("invalid storage key unexpectedly constructed"),
             Err(error) => error,
         };
-        assert_eq!(path_error, PrimitiveBuildError::InvalidPortableRef);
+        assert_eq!(storage_error, PrimitiveBuildError::InvalidPortableRef);
+        assert!(!storage_adapter_called);
     }
 
     fn assert_resource_limit<T>(
@@ -605,10 +568,8 @@ mod tests {
     }
 
     fn assert_foundation_resource_limit<T>(
-        site: FoundationReserveSite,
         operation: impl FnOnce() -> Result<T, PrimitiveBuildError>,
     ) {
-        let _failure = foundation_test_support::fail_next(site);
         let error = match operation() {
             Ok(_) => panic!("Foundation allocation failure unexpectedly constructed a primitive"),
             Err(error) => error,
