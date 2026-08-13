@@ -14,6 +14,7 @@ Local AI is fragmented by model format, modality, operating system, and accelera
 
 ## Planning Documents
 
+- [Project Handoff and Compact Recovery](docs/HANDOFF.md)
 - [Vision and Product Goals](docs/VISION.md)
 - [Initial Architecture](docs/ARCHITECTURE.md)
 - [Research Background](docs/RESEARCH.md)
