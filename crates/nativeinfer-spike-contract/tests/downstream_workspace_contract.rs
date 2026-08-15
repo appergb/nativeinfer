@@ -208,7 +208,14 @@ const EXPECTED_CRATE_ROOT_REEXPORTS: [&str; 3] = [
     "pubusedocument::*;",
 ];
 
-const EXPECTED_PRIVATE_MODULES: [&str; 5] = ["document", "error", "limits", "primitives", "wire"];
+const EXPECTED_PRIVATE_MODULES: [&str; 6] = [
+    "canonical",
+    "document",
+    "error",
+    "limits",
+    "primitives",
+    "wire",
+];
 
 const EXPECTED_DOCUMENT_OUTER_ATTRIBUTES: [&str; 15] = [
     "#[allow(dead_code,reason=\"opaque until Task 5 promotion adds document accessors\")]->pubstructFixtureDocument",

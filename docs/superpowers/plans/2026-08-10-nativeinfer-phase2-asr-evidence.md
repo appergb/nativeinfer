@@ -54,8 +54,8 @@ NATIVEINFER_PHASE2_TARGET="${TMPDIR:-/tmp}/nativeinfer-phase2-gate-00-target"
 export NATIVEINFER_PHASE2_TARGET
 SPEC=docs/superpowers/specs/2026-08-10-nativeinfer-phase2-asr-evidence-design.md
 PLAN=docs/superpowers/plans/2026-08-10-nativeinfer-phase2-asr-evidence.md
-EXPECTED_SPEC_SHA256="5b32966f07eb133b3342cc03626d25279fd27bc402b7b8f55c4c7a5538e8de4a"
-EXPECTED_PLAN_NORMALIZED_SHA256="87c9b9f43586155d72df9a71d86745ca7d32f78803f5bb78c8c0a8de07e648ad"
+EXPECTED_SPEC_SHA256="7269b9396a3fac0c29f301366f156974ecb943a50f5f21e201da9e054adaa501"
+EXPECTED_PLAN_NORMALIZED_SHA256="39ac228ae3d7e86d45111c316452ddec40117dfdc9c65f163e6d938e9d79f7fb"
 
 test -f "$SPEC"
 test -f "$PLAN"
@@ -1096,8 +1096,19 @@ preservation, construction bypasses, and redaction. All must PASS.
 - Modify: `crates/nativeinfer-spike-contract/Cargo.toml`
 - Modify: `crates/nativeinfer-spike-contract/tests/fixtures/downstream-workspace/Cargo.lock` only through Cargo
 - Create: `crates/nativeinfer-spike-contract/src/canonical.rs`
+- Create: `crates/nativeinfer-spike-contract/src/canonical/hash.rs`
+- Create: `crates/nativeinfer-spike-contract/src/canonical/model.rs`
+- Create: `crates/nativeinfer-spike-contract/src/canonical/order.rs`
+- Create: `crates/nativeinfer-spike-contract/src/canonical/schema.rs`
+- Create: `crates/nativeinfer-spike-contract/src/canonical/test_support.rs`
 - Create: `crates/nativeinfer-spike-contract/src/canonical/tests.rs`
+- Create: `crates/nativeinfer-spike-contract/src/canonical/writer.rs`
 - Modify: `crates/nativeinfer-spike-contract/src/lib.rs`
+- Modify: `crates/nativeinfer-spike-contract/tests/crate_boundary.rs`
+- Modify: `crates/nativeinfer-spike-contract/tests/downstream_workspace_contract.rs`
+- Modify: `docs/HANDOFF.md`
+- Modify: `docs/superpowers/plans/2026-08-10-nativeinfer-phase2-asr-evidence.md`
+- Modify: `docs/superpowers/specs/2026-08-10-nativeinfer-phase2-asr-evidence-design.md`
 
 **Interfaces:**
 - Adds a private fallible canonical writer and exact canonical-byte comparator.
@@ -1117,12 +1128,113 @@ escape, and newline negatives. Before implementation, add the four root-writer p
 limit goldens: the document's actual canonical length succeeds, `actual_len - 1`
 selects `RES-CANONICAL` at `/$resource` with zero output allocation/prefix, checked
 size overflow fails identically, and post-count `try_reserve` failure returns no
-prefix. For every field, variant, and collection boundary, generate a separate witness
-that places only that boundary in the smallest otherwise-legal enclosing root. A
-test-owned exact counter, independent of the production counter/writer/hash, records
-each witness's exact canonical bytes and registered boundary behavior. No witness may
-combine unrelated maxima or claim their Cartesian product fits a root ceiling. Include
-encoded string source bytes at the 4,096/4,097 boundary between quotes.
+prefix. Generate the exact 403-row field/variant/collection boundary catalog. For 401
+rows, place only the target boundary at its schema maximum in the smallest schema-
+legal enclosing root. “Schema-legal” means every non-target field, variant, and
+collection has its closed shape, exact type, and legal cardinality and every earlier
+global resource envelope needed to reach the target passes; it does not claim that S9
+derived digests or semantic/category/coupling relations are real. A test-owned exact
+byte/node/depth counter, independent of the production counter/writer/hash, proves the
+complete root remains within every production envelope and records its exact canonical
+length and registered boundary behavior. No row combines unrelated maxima or claims
+their Cartesian product fits a root ceiling.
+
+Generate the enclosing-root selection rather than choosing it by hand. Define the
+strict recursive complete-value key
+`CanonicalMinimumKey(v) = (canonical_len(v), canonical_bytes(v), declaration_rank(v))`.
+Compare length numerically, complete canonical bytes unsigned-byte lexicographically,
+and only then the declaration-rank vector: root rank
+`fixture -> expected_policy -> run -> index_entry`, followed by depth-first field and
+closed-variant ranks from Canonical JSON and Complete Wire Order. Every comparison uses
+the complete candidate, never only the target, pointer spelling, or an S9-convenient
+projection.
+
+Enumerate every document root, closed-sum variant, and declaration path that can
+contain the target role. Recursively minimize every non-target child of a fixed-order
+plain structure. At ordered cardinality `N`, repeat the recursively minimum complete
+element in non-target positions; when the target is inside an element, enumerate every
+eligible target position and select by the complete-value key. At set cardinality `N`,
+enumerate every normative logical-key class and recursively build its conditional-
+minimum complete element. Use the raw-ASCII-byte-earliest valid spelling for a portable-
+fold class and exact validated UTF-8 bytes for each case-distinct `OpaqueId` class. For
+each forced-target branch, first fix the conditional target element, exclude its class,
+and set the remaining count to `K = N - 1`; an unforced branch uses `K = N`, and forced
+`N = 1` has `K = 0`.
+
+Element length establishes only the additive frontier. Choose the least cutoff length
+with at least `K` eligible classes at or below it. Every shorter class is mandatory,
+every equal-length class belongs to the complete cutoff pool, and every longer class is
+excluded only by its strict total-length lower bound. Candidate subsets contain every
+mandatory class and enough cutoff-pool classes to reach `K`, plus the fixed target when
+present; `K = 0` has empty cutoff/mandatory/pool sets. Normative-writer-sort each
+candidate's complete elements, serialize the entire collection including brackets and
+commas, and minimize its
+`(total_canonical_len, complete_canonical_collection_bytes,
+declaration_and_class_vector)` key. Complete unsigned collection bytes decide before
+the final vector of enclosing declaration ranks, selected logical classes in normative
+class order, and conditional-representative declaration ranks. No per-element tuple,
+sorted element prefix, or other element projection may choose among equal-length
+subsets; the writer comparator orders a candidate but never selects it.
+
+Make the finite search constructive: emit all mandatory-below-cutoff classes, a
+complete finite representation of the equal-length pool, and a lower-bound certificate
+for every omitted grammar partition. Branch-and-bound may omit a subset only with a
+certificate that its best fully serialized collection key cannot beat the winner;
+sampling classes, stopping after `K` short elements, or proving only an element-level
+bound fails. Unrelated collections use their minimum legal cardinality.
+
+Freeze the declaration-ordered `CollectionProofId` universe. The 17
+`SetFrontierProof` IDs are exactly `LanguageTags`, `ComponentArtifacts`,
+`SourceArtifacts`, `SelectedExecutionArtifacts`, `SubjectSources`, `RunSubjects`,
+`RunComponentAcquisitions`, `RecipeDigests`, `BuildRecipeOptions`,
+`AcquisitionToolchains`, `Accelerators`, `MemoryPools`, `AcceleratorIds`,
+`InvocationOptions`, `RunInvocations`, `RunScenarios`, and `EvidenceArtifacts`. The
+final two `OrderedSequenceProof` IDs are exactly `ExecutionLegs` and
+`LifecycleIterationSamples`; they have repeat-min/target-position/complete-sequence
+proofs and no set frontier. `AcquisitionToolchains` is one ID with the two
+`source_build.toolchains` and `generated_conversion.toolchains` owner occurrences,
+which remain two distinct 403-row coordinates. Thus 17 set IDs expand to 18 set
+boundaries, plus two ordered boundaries, for exactly 20 collection-boundary rows. A
+missing, duplicate, extra, reordered, wrong-class, or wrong-owner ID fails before an
+oracle runs.
+
+Implement two independent current-contract oracles: an exhaustive finite reference
+comparison and a constructive frontier/lower-bound proof. Both recursively compare
+complete roots and must emit exactly 897 eligible root/path/variant candidate records
+grouped under the same 403 literal coordinates and the same exact 19-ID manifest. Make
+all 897 candidate bytes/keys byte-identical, all 403 winners identical, all owner/path/
+`N`/`K`/unforced/forced-target/logical-key/comparator/cutoff/pool/subset/writer-order/
+collection-key/certificate fields identical for the 17 set records, and all owner/`K`/
+repeat-min/target-position/sequence-bytes fields identical for the two ordered records.
+Any disagreement is a hard gate.
+The historical count of 28 changed internal selections is non-normative migration
+provenance only and must never enter a correctness, conformance, handoff, or acceptance
+gate. Pin the unconditional minimum Run at exactly 7,054 canonical bytes/547 JSON
+nodes/depth 9.
+
+The other two catalog rows are local-schema-maximum/global-node-limit conflicts, not
+writer-fit witnesses. The otherwise-minimized `invocations=4,096` Run is exactly
+4,700,053 bytes/254,437 nodes/depth 9; the `scenarios=4,096` Run is exactly 3,523,312
+bytes/360,907 nodes/depth 9. Each wire witness selects S1 `RES-STREAM` at `/$resource`;
+Task 5's typed-draft S1-equivalent preflight must select `RES-DRAFT` at `/$resource`.
+Each respective path stops with zero sort, production-writer, hash, or output-
+allocation calls and is never labeled S10, `RES-CANONICAL`, writer-fit, or a reusable
+S9/S10 input. Cover
+their writer positions separately at the exact greatest independently proven S1-
+reachable counts: `invocations=2,106` is 2,419,323 bytes/131,057 nodes and 2,107 is
+2,420,469 bytes/131,119 nodes; `scenarios=1,484` is 1,279,604 bytes/131,051 nodes and
+1,485 is 1,280,463 bytes/131,139 nodes; all four have depth 9. Only the normal writer
+`actual_len`/`actual_len - 1` assertions run at 2,106/1,484, never a claim that those
+counts exercise the 4,096 schema maxima. The Task 4 handoff records both oracle outputs;
+the boundary row, selected root/closed-variant path, and target coordinate/cardinality;
+every forced target class; cutoff and mandatory/equal-length frontier; selected subset,
+writer order, complete collection key, and frontier/lower-bound certificate; and exact
+byte/node/depth results. Task 5 later re-verifies the same full-collection subset proof,
+supplies real derived/coupled values, independently recounts the complete root, and
+passes S9 before a public-writer integration at no greater collection count. It must
+not inherit an element-projection choice or reuse the Task 4 byte total as its post-
+coupling total.
+Include encoded string source bytes at the 4,096/4,097 boundary between quotes.
 
 Add one separate joint-local-max Run whose four 256-entry
 `ComponentIdentity.artifacts` collections belong exactly to the root runner and one
@@ -1132,17 +1244,21 @@ artifacts, and one conversion-owned `selected_artifacts` collection at 256. The 
 `ArtifactIdentity` records across those six component/source sets use mutually
 distinct valid 4,096-byte references. The 256 selected records are mutually distinct
 within their own set and each exactly reuses the matching used-conversion component
-artifact's ref, digest, and size; they are not a seventh globally distinct reference
-set. The independent test oracle must prove the seven substructures' exact subtotal is
-8,591,274 canonical bytes and 43,969 JSON nodes; that subtotal is only a lower bound
-for, and never substitutes for, the complete root. It must then count the complete
-otherwise-legal Run and prove full bytes are greater than 8,388,608, full nodes are at
-most 131,072, and root-counted depth is at most 32. The production writer must select
-S10 `RES-CANONICAL` at `/$resource` with zero sort-view allocation, zero output
-allocation, and zero output prefix. Do not require any other naturally valid root to
-fill its production ceiling. Review every literal digest and independent oracle
-constant; no manifest, lockfile, canonical writer, hash implementation, or production
-counter changes in this step.
+artifact's ref, digest, and size, with every used-conversion tuple selected exactly
+once; they are not a seventh globally distinct reference set. This is the catalog-layer
+structural binding only; it does not claim that every
+other S9 derived or coupled value is already real. The independent test oracle must
+prove the seven substructures' exact subtotal is 8,591,274 canonical bytes and 43,969
+JSON nodes; that subtotal is only a lower bound for, and never substitutes for, the
+complete root. It must then count the complete schema-legal Run and prove full bytes
+are greater than 8,388,608, full nodes are at most 131,072, and root-counted depth is at
+most 32. The production writer must select S10 `RES-CANONICAL` at `/$resource` with
+zero sort-view allocation, zero output allocation, and zero output prefix. Task 5's
+later public-path integration supplies all remaining real derived/coupled values before
+claiming S9 validity. Do not require any other naturally valid root to fill its
+production ceiling. Review every literal digest and independent oracle constant; no
+manifest, lockfile, canonical writer, hash implementation, or production counter
+changes in this step.
 
 - [ ] **Step 2: Replay the complete corrected absent-writer RED from Task 3**
 
@@ -1236,6 +1352,17 @@ savepoint in a fresh isolated `git archive`. The final root `Cargo.toml`, root
 byte-identical between the implementation tree and replay; copying either updated lock
 into the replay is forbidden.
 
+Recorded dependency review (2026-08-15): Cargo resolves `sha2 0.11.0` from
+`registry+https://github.com/rust-lang/crates.io-index` with checksum
+`446ba717509524cb3f22f17ecc096f10f4822d76ab5c0b9822c5f9c284e825f4`.
+Its manifest declares `MIT OR Apache-2.0`, Rust 1.85, and the RustCrypto hashes
+repository, so it is compatible with the workspace Rust 1.96 toolchain. The exact
+locked transitive subtree is `cfg-if 1.0.4`, `cpufeatures 0.3.0` (`libc 0.2.189`),
+and `digest 0.11.3`, which resolves through `block-buffer 0.12.1` and
+`crypto-common 0.2.2` to `hybrid-array 0.4.14`/`typenum 1.20.1`. The tree adds no
+backend, native SDK, HTTP, or async dependency. Both root and downstream lockfiles pin
+the reviewed resolution.
+
 ```sh
 set -euo pipefail
 NATIVEINFER_PHASE2_TARGET="${TMPDIR:-/tmp}/nativeinfer-phase2-task-04-dependency-review-target"
@@ -1245,7 +1372,7 @@ TASK3_SAVEPOINT="$(git rev-parse HEAD)"
 mkdir -p "$NATIVEINFER_PHASE2_TARGET"
 REPLAY_ROOT="$(mktemp -d "$NATIVEINFER_PHASE2_TARGET/task-3-sha2-replay-XXXXXXXX")"
 CARGO_TARGET_DIR="$NATIVEINFER_PHASE2_TARGET/current-target" cargo check -p nativeinfer-spike-contract --lib
-CARGO_TARGET_DIR="$NATIVEINFER_PHASE2_TARGET/current-target" cargo check --manifest-path "$DOWNSTREAM_MANIFEST" --offline
+CARGO_TARGET_DIR="$NATIVEINFER_PHASE2_TARGET/current-target" cargo check --manifest-path "$DOWNSTREAM_MANIFEST" --bin downstream-public-surface --offline
 git archive "$TASK3_SAVEPOINT" | tar -x -C "$REPLAY_ROOT"
 cp Cargo.toml "$REPLAY_ROOT/Cargo.toml"
 cp crates/nativeinfer-spike-contract/Cargo.toml \
@@ -1255,7 +1382,7 @@ cp crates/nativeinfer-spike-contract/Cargo.toml \
   CARGO_TARGET_DIR="$NATIVEINFER_PHASE2_TARGET/replay-target" \
     cargo check -p nativeinfer-spike-contract --lib --offline
   CARGO_TARGET_DIR="$NATIVEINFER_PHASE2_TARGET/replay-target" \
-    cargo check --manifest-path "$DOWNSTREAM_MANIFEST" --offline
+    cargo check --manifest-path "$DOWNSTREAM_MANIFEST" --bin downstream-public-surface --offline
 )
 for REPLAY_PATH in \
   Cargo.toml \
@@ -1304,7 +1431,7 @@ export NATIVEINFER_PHASE2_TARGET
 DOWNSTREAM_MANIFEST="crates/nativeinfer-spike-contract/tests/fixtures/downstream-workspace/Cargo.toml"
 CARGO_TARGET_DIR="$NATIVEINFER_PHASE2_TARGET" cargo test -p nativeinfer-spike-contract canonical::tests --lib --locked
 CARGO_TARGET_DIR="$NATIVEINFER_PHASE2_TARGET" cargo tree -p nativeinfer-spike-contract --locked
-CARGO_TARGET_DIR="$NATIVEINFER_PHASE2_TARGET" cargo check --manifest-path "$DOWNSTREAM_MANIFEST" --locked --offline
+CARGO_TARGET_DIR="$NATIVEINFER_PHASE2_TARGET" cargo check --manifest-path "$DOWNSTREAM_MANIFEST" --bin downstream-public-surface --locked --offline
 CARGO_TARGET_DIR="$NATIVEINFER_PHASE2_TARGET" cargo clippy -p nativeinfer-spike-contract --all-targets --locked -- -D warnings
 git diff --check
 ```
@@ -1326,8 +1453,19 @@ git add -- \
   crates/nativeinfer-spike-contract/Cargo.toml \
   crates/nativeinfer-spike-contract/tests/fixtures/downstream-workspace/Cargo.lock \
   crates/nativeinfer-spike-contract/src/canonical.rs \
+  crates/nativeinfer-spike-contract/src/canonical/hash.rs \
+  crates/nativeinfer-spike-contract/src/canonical/model.rs \
+  crates/nativeinfer-spike-contract/src/canonical/order.rs \
+  crates/nativeinfer-spike-contract/src/canonical/schema.rs \
+  crates/nativeinfer-spike-contract/src/canonical/test_support.rs \
   crates/nativeinfer-spike-contract/src/canonical/tests.rs \
-  crates/nativeinfer-spike-contract/src/lib.rs
+  crates/nativeinfer-spike-contract/src/canonical/writer.rs \
+  crates/nativeinfer-spike-contract/src/lib.rs \
+  crates/nativeinfer-spike-contract/tests/crate_boundary.rs \
+  crates/nativeinfer-spike-contract/tests/downstream_workspace_contract.rs \
+  docs/HANDOFF.md \
+  docs/superpowers/plans/2026-08-10-nativeinfer-phase2-asr-evidence.md \
+  docs/superpowers/specs/2026-08-10-nativeinfer-phase2-asr-evidence-design.md
 EXPECTED_STAGED="$NATIVEINFER_PHASE2_TARGET/expected-staged.txt"
 ACTUAL_STAGED="$NATIVEINFER_PHASE2_TARGET/actual-staged.txt"
 printf '%s\n' \
@@ -1336,8 +1474,19 @@ printf '%s\n' \
   crates/nativeinfer-spike-contract/Cargo.toml \
   crates/nativeinfer-spike-contract/tests/fixtures/downstream-workspace/Cargo.lock \
   crates/nativeinfer-spike-contract/src/canonical.rs \
+  crates/nativeinfer-spike-contract/src/canonical/hash.rs \
+  crates/nativeinfer-spike-contract/src/canonical/model.rs \
+  crates/nativeinfer-spike-contract/src/canonical/order.rs \
+  crates/nativeinfer-spike-contract/src/canonical/schema.rs \
+  crates/nativeinfer-spike-contract/src/canonical/test_support.rs \
   crates/nativeinfer-spike-contract/src/canonical/tests.rs \
+  crates/nativeinfer-spike-contract/src/canonical/writer.rs \
   crates/nativeinfer-spike-contract/src/lib.rs \
+  crates/nativeinfer-spike-contract/tests/crate_boundary.rs \
+  crates/nativeinfer-spike-contract/tests/downstream_workspace_contract.rs \
+  docs/HANDOFF.md \
+  docs/superpowers/plans/2026-08-10-nativeinfer-phase2-asr-evidence.md \
+  docs/superpowers/specs/2026-08-10-nativeinfer-phase2-asr-evidence-design.md \
   | LC_ALL=C sort >"$EXPECTED_STAGED"
 git diff --cached --name-only \
   | LC_ALL=C sort >"$ACTUAL_STAGED"
@@ -1348,13 +1497,33 @@ git commit -m "feat(evidence): add canonical JSON hashing"
 - [ ] **Step 7: Submit the Task 4 report and obtain all reviews**
 
 Validator checks every schema order, literal digest, private-limit
-`actual_len`/`actual_len - 1`, and every smallest-root field/variant/collection witness
-against its independent test-owned exact count. It separately verifies the joint-local-
-max Run's runner/model/runtime/used-conversion/two-source ownership, 1,536 mutually
-distinct component/source artifact refs, and exact selected-to-used-conversion
-ref/digest/size reuse before its exact seven-substructure subtotal of 8,591,274
-bytes/43,969 nodes, then the complete-root oracle's bytes `> 8,388,608`, nodes
-`<= 131,072`, and depth `<= 32`.
+`actual_len`/`actual_len - 1`, the exact 403-row split, and each of the 401 smallest-
+schema-legal-root witnesses against its independent byte/node/depth count and generated
+recursive `(canonical_len, canonical_bytes, declaration_rank)` selection. It enumerates
+all roots/variants/paths and ordered target positions/repeat-min elements. For sets it
+checks each logical class's conditional minimum, the unforced `K = N` branch, every
+forced-target-first `K = N - 1` branch, cutoff, mandatory/equal-length pool, complete
+subset serialization under writer order, and full-collection key with no element
+projection, plus constructive finite-frontier/lower-bound certificates. It checks the
+exact declaration-ordered 17 set + 2 ordered
+`CollectionProofId` list, `AcquisitionToolchains` as one ID/two coordinates, and the
+18+2=20 collection-boundary expansion. The independent oracles must agree byte-for-byte
+on exactly 897 candidates, 403 winners, and every field of all 19 proof records; 28
+historical selection changes are never a gate. It pins the minimum Run at 7,054 bytes/
+547 nodes/depth 9. It separately checks the two 4,096 local-
+maximum/global-node conflicts, exact bytes/nodes/depth, wire `RES-STREAM`, typed
+`RES-DRAFT` handoff, zero sort/writer/hash/output calls, and exact 2,106/2,107 plus
+1,484/1,485 writer-position byte/node/depth results; neither conflict may reach S10.
+It checks the complete Task 4 handoff record and requires a later independent post-
+coupling recount. Task 4 records
+the exact typed handoff but does not claim its execution before Task 5 implements Draft
+preflight. It also
+verifies the joint-local-max Run's runner/model/runtime/used-conversion/two-source
+ownership, 1,536 mutually distinct component/source artifact refs, and exact selected-
+to-used-conversion ref/digest/size reuse before its exact seven-substructure subtotal of
+8,591,274 bytes/43,969 nodes, then the complete-root oracle's bytes `> 8,388,608`, nodes
+`<= 131,072`, and depth `<= 32`; only later Task 5 integration may claim S9 after
+supplying real derived/coupled values.
 Rust checks oracle independence, the non-allocating production counter, checked
 overflow, single fallible reserve, no partial buffers, integer formatting, and
 dependency scope. Security checks S10 `RES-CANONICAL` at `/$resource`, zero sort/output
@@ -1548,21 +1717,62 @@ and reaches only the expected S10 noncanonical result, while one extra byte sele
 `RES-DOCUMENT` before every parse/allocation spy. Separately, for every root canonical
 writer, apply the crate-private counter limit: `actual_len` succeeds and
 `actual_len - 1` selects `RES-CANONICAL` at `/$resource` with zero output allocation
-or prefix. Vary each field, variant, and collection boundary separately in its smallest
-otherwise-legal root and compare it with a test-owned independent exact counter; do not
-combine unrelated maxima or assert a global product bound. Separately reuse Task 4's
-joint-local-max Run oracle with its exact runner/model/runtime/used-conversion/two-
-source ownership: the six component/source sets contain 1,536 mutually distinct
-artifact refs, while the 256 internally distinct selected entries exactly reuse the
-used-conversion ref/digest/size tuples. Its seven substructures are exactly 8,591,274
-bytes/43,969 nodes and only lower-bound the full root; full bytes exceed 8,388,608 while
-full nodes remain at most 131,072 and depth at most 32, so S10 returns
-`RES-CANONICAL` at `/$resource` with zero sort/output allocation or prefix. Include
-checked-size overflow, an escaped string whose encoded source is exactly 4,096 bytes
-between quotes and the 4,097-byte case, and post-count canonical-buffer reserve
-failure.
-Equivalent wire- and Draft-promoted documents must select the same canonical-resource
-triple; raw S0 has no Draft analogue.
+or prefix. Execute Task 4's exact 403-row generated boundary catalog through the public
+surfaces. For 401 rows, put only the target at its schema maximum in the independently
+selected smallest schema-legal root: closed non-target shape/type/cardinality and every
+earlier resource envelope are required, but S9 derived/category/coupling validity is
+not presumed. Recheck the strict recursive complete-value
+`(canonical_len, canonical_bytes, declaration_rank)` minimum across every eligible
+root/path and closed-sum variant. Recursively minimize plain-structure children; for an
+ordered collection repeat the minimum complete element and enumerate every eligible
+target position. For a set, enumerate every normative logical-key class, construct its
+conditional minimum, use the portable-fold raw-ASCII-earliest or exact-`OpaqueId`
+identity rule, and fix a forced target before selecting `N - 1` other classes. An
+unforced branch selects `N` classes, while forced `N = 1` has an empty remaining
+selection. Rebuild the strict length frontier: mandatory classes below the cutoff, the
+complete equal-length pool, and longer-class lower-bound certificates. Compare
+candidate subsets only
+after normative-writer sorting and full collection serialization, using total length,
+complete unsigned bytes, then the declaration/class vector. No element tuple/prefix or
+writer comparator may select a subset. Re-verify both independent 897-candidate/403-
+winner oracles and the exact declaration-ordered 19-ID manifest (17 set frontier + two
+ordered sequence records), including the one-ID/two-coordinate
+`AcquisitionToolchains` expansion to 20 collection boundaries. Pin the unconditional
+minimum Run at exactly 7,054 bytes/547 nodes/depth 9. Do not combine unrelated maxima,
+use pointer/S9 convenience as a projection/tie-breaker, or gate on the non-normative 28
+migration count.
+
+Pin the two remaining rows separately. `invocations=4,096` is exactly 4,700,053 bytes,
+254,437 nodes, depth 9; `scenarios=4,096` is exactly 3,523,312 bytes, 360,907 nodes,
+depth 9. The public wire path returns S1 `RES-STREAM` at `/$resource`, while the typed
+S1-equivalent resource preflight returns `RES-DRAFT` at `/$resource`; spies prove zero
+sort/writer/hash/output calls. Neither row reaches S9/S10 or becomes a
+`RES-CANONICAL`/writer-fit witness. Writer-position coverage instead uses
+`invocations=2,106` (2,419,323 bytes/131,057 nodes; 2,107 is 2,420,469/131,119) and
+`scenarios=1,484` (1,279,604 bytes/131,051 nodes; 1,485 is 1,280,463/131,139); all have
+depth 9. Only the normal `actual_len`/`actual_len - 1` assertions run at 2,106/1,484.
+A separate public-writer integration preserves both Task 4 oracle outputs and every
+row/root/path/coordinate/cardinality, forced-target, cutoff, mandatory/equal-pool,
+subset, writer-order, complete-collection-key, and frontier-certificate field. It
+reruns or independently verifies that same full-collection subset proof, supplies real
+derived/coupled values, independently recounts the complete post-coupling root, passes
+S9, and uses no greater collection count. It never inherits an element projection,
+reuses a Task 4 byte total, or relabels 2,106/1,484 as local-4,096 maximum tests.
+
+Separately reuse Task 4's joint-local-max Run oracle with its exact runner/model/
+runtime/used-conversion/two-source ownership. At the catalog layer the six component/
+source sets contain 1,536 mutually distinct artifact refs, while the 256 internally
+distinct selected entries exactly and bijectively reuse used-conversion ref/digest/size
+tuples. Only after supplying every remaining real derived/coupled value may this public
+path claim S9 validity. Its seven substructures are exactly 8,591,274 bytes/43,969 nodes
+and only lower-bound the full root; full bytes exceed 8,388,608 while full nodes remain
+at most 131,072 and depth at most 32, so S10 returns `RES-CANONICAL` at `/$resource`
+with zero sort/output allocation or prefix. Include checked-size overflow, an escaped
+string whose encoded source is exactly 4,096 bytes between quotes and the 4,097-byte
+case, and post-count canonical-buffer reserve failure. Equivalent wire- and Draft-
+promoted documents that actually reach the writer must select the same canonical-
+resource triple; raw S0 has no Draft analogue, and the two S1 conflict rows deliberately
+select their distinct wire/Draft resource rows before promotion.
 
 Extend the isolated downstream compile-pass source to move one complete valid
 fixture, policy, and run draft into `validate_*_draft`, canonicalize all three returned
@@ -1660,6 +1870,14 @@ checks and uses the canonical `(descendant_index, ancestor_index)` pair. The dec
 invocation-option key extractor feeds `SET-UNIQUE` before any identity-conflict logic;
 it has no unequal-payload conflict branch.
 
+The resource preflight consumes the same generated 403-row catalog. It permits the 401
+schema-maximum witnesses to continue only after their earlier envelopes pass, but
+rejects the exact `invocations=4,096` and `scenarios=4,096` node conflicts as
+`RES-DRAFT` at `/$resource` before any field S7, allocation for sorting, derived
+promotion/hash, S9, production writer, or output call. The public wire path owns the
+parallel S1 `RES-STREAM` result. These two rows can never be converted into later S9 or
+S10 inputs.
+
 For `RunDraft`, enforce the containing-run-ID versus first storage-key segment
 case-fold conflict only in `PATH-PORTABLE`; never move it back into the context-free
 primitive parser or forward into `STORAGE-KEY-NAMESPACE`. Check every `Vec<T>` field's
@@ -1712,6 +1930,15 @@ same opaque document types as parsers. Neither route implements Serde on a draft
 validated document, exposes a public document literal/general builder, or gives a
 draft a canonical/cross-document/storage/export entrypoint.
 
+For boundary roots that do reach public writer integration, replace every catalog-only
+digest/category/coupling placeholder with real derived/coupled values before S9. The
+2,106-invocation and 1,484-scenario writer-position roots (or a smaller count forced by
+those real relations) must pass S9 before the injected `actual_len`/`actual_len - 1`
+writer checks, and their post-coupling byte/node/depth totals must be independently
+recounted rather than copied from Task 4. Apply the same rule to the joint-local-max structural-binding witness;
+only its completed real-value form is called S9-valid. Never reuse either 4,096-node-
+conflict root for this integration.
+
 - [ ] **Step 7: Verify GREEN and complete local ordering**
 
 ```sh
@@ -1730,9 +1957,13 @@ CARGO_TARGET_DIR="$NATIVEINFER_PHASE2_TARGET" cargo clippy -p nativeinfer-spike-
 git diff --check
 ```
 
-Expected: exact public triples and all stage/order goldens PASS; noncanonical but
-otherwise valid input reaches S10; no later S11-S14 operation is called by an S9
-failure.
+Expected: exact public triples and all stage/order goldens PASS; the 403-row catalog is
+401 strict recursive complete-value minima plus the two exact S1 node conflicts. It
+pins the 7,054-byte/547-node/depth-9 minimum Run and all updated conflict/writer-position
+metrics; only an independently recounted, real-derived/coupled S9-successful handoff
+root enters public writer integration. Noncanonical but otherwise valid input reaches
+S10; neither node conflict nor any S9 failure calls a later writer/S10 or S11-S14
+operation.
 
 - [ ] **Step 8: Commit the atomic implementation save point**
 
@@ -1752,10 +1983,21 @@ It also checks all 14 constructor/accessor signatures, both 57-type catalog proj
 the eight-type run promotion graph, every root/error getter, the disjoint
 primitive-invalid mapping versus constructible field-specific parity layers, and
 downstream diagnostics. It separately checks the public-parser S0 exact/max+1 results
-and root-writer private limits, every smallest-root independent boundary count, and the
-S9-valid joint-local-max oversized Run's exact selected-to-used-conversion tuple reuse
-and complete-root/S10 zero-allocation result without treating raw limits or the seven-
-part subtotal as complete canonical lengths.
+and root-writer private limits; the 403=401+2 catalog and generated byte-min/root-rank/
+DFS-path-rank selection, including recursive complete bytes, ordered repetitions/
+target positions, set conditional minima/unforced-`N`/forced-target-`N - 1`/frontier/
+full-collection selection, and the 7,054-byte/547-node/depth-9 minimum Run. It verifies
+byte-identical
+897-candidate/403-winner outputs, every field of the exact ordered 17-set+2-ordered
+proof manifest, the `AcquisitionToolchains` 18+2 boundary expansion, and zero reliance
+on the non-normative 28 count; both exact 4,096 node-conflict triples and zero downstream
+calls; and the exact 2,106/2,107 plus 1,484/1,485 writer-position byte/node/depth
+results. It verifies the full handoff frontier/certificate fields, re-verification of
+the full-collection subset, and independent post-coupling recount, and
+that only later roots with real derived/coupled values pass S9 and enter writer checks,
+including the completed joint-local-max Run's exact selected-to-used-conversion tuple
+reuse and complete-root/S10 zero-allocation result, without treating raw limits, the
+two conflict roots, or the seven-part subtotal as complete canonical-writer inputs.
 Rust checks opaque construction, exhaustive enums, bottom-up promotion, typed accessor
 returns, and sorting without panic. Security checks resource-before-allocation, no
 rejected-value/error-source leakage, contextual path namespace ownership, forbidden
@@ -3025,6 +3267,42 @@ It also accounts for the disjoint S7 evidence layers: wire triple plus direct
 rejection, versus exact wire/Draft triple parity only for constructor-successful
 field-specific rejection.
 
+Give the resource catalog its own typed executable completeness table with exactly 403
+function-pointer witnesses. Exactly 401 variants bind one schema-maximum target to its
+generated smallest schema-legal root, independent byte/node/depth oracle, and writer-
+fit continuation. The remaining two variants bind the 4,096-invocation and 4,096-
+scenario global-node conflicts to their separate wire `RES-STREAM` and typed
+`RES-DRAFT` runners and zero-operation spies. The table also executes the enclosure
+selector over every eligible root/path/closed-sum variant using the recursive complete
+`(canonical_len, canonical_bytes, declaration_rank)` key. It enumerates ordered repeat-
+minimum elements and every target position. For every set it executes the unforced
+`K = N` branch and every forced-target-first `K = N - 1` branch; mandatory-below-
+cutoff/equal-length-pool frontier; full
+subset serialization in normative writer order; direct
+`(total_len, complete_collection_bytes, declaration/class vector)` comparison; and
+constructive finite lower-bound certificate. It rejects any per-element projection as
+a selector.
+
+The table carries the exact declaration-ordered 17 `SetFrontierProof` IDs:
+`LanguageTags`, `ComponentArtifacts`, `SourceArtifacts`,
+`SelectedExecutionArtifacts`, `SubjectSources`, `RunSubjects`,
+`RunComponentAcquisitions`, `RecipeDigests`, `BuildRecipeOptions`,
+`AcquisitionToolchains`, `Accelerators`, `MemoryPools`, `AcceleratorIds`,
+`InvocationOptions`, `RunInvocations`, `RunScenarios`, `EvidenceArtifacts`; followed by
+the two `OrderedSequenceProof` IDs `ExecutionLegs` and
+`LifecycleIterationSamples`. It checks `AcquisitionToolchains` is one ID with exactly
+two owner occurrences/two 403 rows, so 17 set IDs expand to 18 set boundaries and the
+two ordered IDs make exactly 20 collection boundaries.
+
+Run both independent current-contract oracles and hard-gate exact 897 -> 403 -> 19
+counts. Require byte-identical candidate bytes/keys for all 897, identical winners for
+all 403 coordinates, and class-specific byte/key/winner plus every frontier/ordered
+proof field across all 19 IDs. The historical count 28 is non-normative provenance and
+cannot satisfy or fail any test. Pin the unconditional minimum Run at 7,054 bytes/547
+nodes/depth 9. A duplicate, missing, uncalled, wrong-class/owner/order, incomplete-
+candidate/frontier/certificate, oracle disagreement, or handwritten string-only row
+fails completeness.
+
 Before adding `syn`, write two separately failing actual-side collector tests. The
 contract collector starts at `nativeinfer-spike-contract/src/lib.rs`, follows its
 explicit private module graph, and resolves every crate-root `pub use`. The core
@@ -3309,17 +3587,44 @@ for:
 - canonical write -> strict parse -> write byte/hash stability;
 - every set permutation, duplicate, case alias, and storage-key strict-prefix pair;
 - `OrdinaryErrorKey`, S11 phase key, and S14 operation-order permutation invariance;
-- every numeric/cardinality resource accepts exactly `MAX` and rejects the first value
-  strictly greater than `MAX`; iterator item 4096/4097 and candidate-source
+- every isolated numeric/cardinality rule admits exactly `MAX` at that local rule and
+  rejects the first value strictly greater than `MAX`; a later global resource envelope
+  remains independent. Iterator item 4096/4097 and candidate-source
   `MAX`/`MAX + 1` make that boundary explicit. Separately pin raw-root S0 exact/max+1
   with legal JSON plus trailing whitespace; root canonical private-limit
-  `actual_len`/`actual_len - 1`, per-field/variant/collection smallest-root independent
-  exact counts, the joint-local-max Run's six runner/model/runtime/used-conversion/two-
-  source sets with 1,536 mutually distinct artifact refs and its 256 internally
-  distinct selected entries exactly reusing used-conversion ref/digest/size tuples,
-  exact 8,591,274-byte/43,969-node seven-part subtotal, and complete-root bytes
-  `> 8,388,608`/nodes `<= 131,072`/depth `<= 32` with S10 zero sort/output allocation or
-  prefix, checked overflow, and post-count reserve;
+  `actual_len`/`actual_len - 1`; and the exact 403-row resource catalog. For its 401
+  schema-max rows, independently generate every eligible complete schema-legal root/
+  path/closed-sum variant and minimize recursively by `(canonical_len,
+  canonical_bytes, declaration_rank)`. Cover recursively minimized plain children;
+  ordered repeat-min elements and every target position; and set per-logical-key
+  conditional minima, portable-fold raw-ASCII-earliest/exact-opaque classes, forced-
+  target-first `K = N - 1` plus unforced `K = N`, mandatory-below-cutoff/equal-length
+  pools, complete subset serialization in writer order, direct total-length/complete-
+  bytes/declaration-class-vector comparison, and constructive finite lower bounds.
+  Prohibit every element-
+  projection selector. Execute both independent oracles over exactly 897 candidates,
+  403 literal winners, and the exact ordered 17-set+2-ordered proof manifest; compare
+  all class-specific bytes/keys/winners and every proof field. Assert the 18+2=20
+  boundary expansion and make the non-normative 28 count invisible to gating. Pin the
+  unconditional minimum Run at 7,054 bytes/547 nodes/depth 9 and reject any unenumerated
+  smaller candidate. The two other
+  rows pin `invocations=4,096` at 4,700,053 bytes/254,437 nodes/depth 9 and
+  `scenarios=4,096` at 3,523,312 bytes/360,907
+  nodes/depth 9; wire must select S1 `RES-STREAM`, Draft preflight `RES-DRAFT`, both at
+  `/$resource` with zero sort/writer/hash/output, and neither may reach or be relabeled
+  S10. Pin writer positions separately at `invocations=2,106` with 2,419,323
+  bytes/131,057 nodes versus 2,107 with 2,420,469/131,119, and `scenarios=1,484` with
+  1,279,604/131,051 versus 1,485 with 1,280,463/131,139; all have depth 9. Apply only
+  `actual_len`/`actual_len - 1` at 2,106/1,484. Require later public integration at no
+  greater count to preserve the Task 4 handoff record, supply real derived/coupled
+  values, independently recount the complete post-coupling root, and pass S9. For the separate
+  joint-local-max Run, its six runner/model/runtime/used-conversion/two-source sets have
+  1,536 mutually distinct artifact refs and its 256 internally distinct selected
+  entries exactly and bijectively reuse used-conversion ref/digest/size tuples. Treat
+  that as structural catalog binding only until later real derived/coupled S9
+  integration; then pin the exact 8,591,274-byte/43,969-node seven-part subtotal and
+  complete-root bytes `> 8,388,608`/nodes `<= 131,072`/depth `<= 32` with S10 zero
+  sort/output allocation or prefix, checked overflow, and post-count reserve;
   full-envelope export private-limit/production-limit/overflow/
   reserve; commit-probe byte 65,537 and 65,537/65,538-call sequences with every
   `Interrupted` counted; recorded-artifact N/N+1; and deterministic `try_reserve`
@@ -3460,10 +3765,20 @@ compile-fail case hit only its dedicated diagnostic, and each of the contract an
 portable actual Rust surfaces passes all four actual/allowlist/extracted-spec
 directions. The total extractor consumes the fixed two-section count vector without a
 handwritten spec mirror, and the dependency audit records its direct-edge, unique
-registry stanza, sole allowed local-package delta, and frozen updated-lock hash. All
-pre-existing Foundation tests (51 at the plan baseline) remain green, with the new
-total recorded rather than predicted. The service CLI/readiness/health/process behavior
-and normal dependency graph remain unchanged.
+registry stanza, sole allowed local-package delta, and frozen updated-lock hash. The
+executed resource table is exactly 403=401+2, proves the generated enclosure-selection
+order with recursive complete values, ordered repeat-min/positions, and set conditional-
+minimum/forced-target/frontier/full-collection rules. Both independent oracles agree on
+exactly 897 candidate bytes/keys, 403 winners, and the declaration-ordered 17-set+2-
+ordered proof manifest, including all class-specific proof fields and the 18+2=20
+boundary expansion; 28 is absent from every gate. The table pins the exact 7,054-byte/
+547-node/depth-9 minimum Run, both S1 conflict rows, and both maximum-S1-reachable
+writer positions, preserves the complete Task 4 handoff, requires full-collection re-
+verification plus an independent post-coupling recount, and admits only later real-
+derived/coupled S9-successful roots to public writer/S10 integration. All pre-existing Foundation tests
+(51 at the plan baseline) remain green,
+with the new total recorded rather than predicted. The service CLI/readiness/health/
+process behavior and normal dependency graph remain unchanged.
 
 - [ ] **Step 8: Commit the atomic implementation save point**
 
@@ -3479,10 +3794,18 @@ git commit -m "test(evidence): complete contract conformance matrix"
 
 Validator executes the typed catalog and checks actual/allowlist/spec surface equality
 in all four directions for both source roots against the totally
-extracted tracked design, not an ignored file or copied manifest. Rust checks
-function-pointer witnesses, per-case compile runner results, exact extractor counts,
-explicit-source `syn` collection, macro prohibition, deterministic generators, and
-the manifest/metadata/source/unique-lock-stanza dev-only dependency boundary. Rust and
+extracted tracked design, not an ignored file or copied manifest. It also executes all
+403 resource witnesses; verifies the 401 schema-legal enclosure minima and exact two
+S1 conflicts; checks the exact minimum-Run metric and the 2,106/2,107 plus 1,484/1,485
+byte/node/depth metrics; requires both oracles' exact 897/403/19 counts and byte/key/
+winner/proof-field equality, the exact 19-ID order/classes/owners and 20-boundary
+expansion, and zero gating use of 28; and rejects element-projection selection,
+premature S9/S10 reuse, or a copied Task 4 byte total before full-collection proof re-
+verification, real derived/coupled integration, and independent recount. Rust checks function-pointer
+witnesses, per-case compile runner results, exact extractor counts, explicit-source
+`syn` collection, macro prohibition, deterministic generators, generated resource
+selection/oracle independence, and the manifest/metadata/source/unique-lock-stanza
+dev-only dependency boundary. Rust and
 Validator independently re-run every dependency-resolving Cargo command with
 `--locked`, compare the current lock to the Task 12 baseline with the same one-delta
 auditor, and match its SHA to the frozen updated value in the report. After the Task 13
@@ -3490,8 +3813,8 @@ savepoint advances `HEAD`, each reviewer reconstructs the baseline with
 `git show <reported-task12-savepoint>:Cargo.lock` into its own external target; it may
 not use the new `HEAD:Cargo.lock` as both sides. Security checks fixture
 non-disclosure, diagnostic specificity,
-resource/fault properties, no real adapter, and every zero-residual witness. All must
-PASS.
+resource/fault properties including zero sort/writer/hash/output on both S1 conflicts,
+no real adapter, and every zero-residual witness. All must PASS.
 
 ---
 

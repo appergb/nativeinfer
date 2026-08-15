@@ -1,11 +1,13 @@
 # NativeInfer Project Handoff
 
 > Purpose: restore nearly all material project and conversation context after a Compact operation or a new agent handoff.<br>
-> Snapshot date: 2026-08-09, Asia/Shanghai.<br>
-> Repository status: Tasks 1-4 locally implement a backend-neutral Foundation with
-> two portable crates, a loopback-only service, versioned readiness, and health.
-> Evidence is local macOS/arm64 only; the locked three-OS GitHub Actions gate is
-> defined but has not been pushed or observed green.
+> Snapshot date: 2026-08-15, Asia/Shanghai.<br>
+> Repository status: the backend-neutral Foundation and Phase 2 evidence-contract
+> Tasks 1-4 are implemented on `feature/nativeinfer-foundation`. Task 4 remains a
+> crate-private canonical JSON/SHA-256 savepoint; Task 5 is the next planned unit.
+> This is not a usable ASR or inference implementation. Evidence is local
+> macOS/arm64 only; the locked three-OS GitHub Actions gate has not been observed
+> green.
 
 ## 1. Resume Here
 
@@ -51,8 +53,9 @@ Tasks 1-4 and the current CI/docs hardening are implemented on branch
   internal report. These are final corrective commits; the earlier evidence commits
   above remain relevant.
 
-The current Foundation has only `nativeinfer-core` and `nativeinfer-service`. It is a
-backend-neutral local process foundation, not an inference implementation: there is
+The current public Foundation surface has `nativeinfer-core` and
+`nativeinfer-service`. It is a backend-neutral local process foundation, not an
+inference implementation: there is
 no backend, transcription endpoint, public Rust SDK, quality fixture, hardware matrix,
 OpenLess integration, an activated source license, or external DeepSeek V4 Flash 0731
 validation.
@@ -90,6 +93,37 @@ artifacts live under the repository path. The former `/tmp/nativeinfer-task4-*` 
 is historical Task 4 evidence only. The current integrated evidence uses the
 `nativeinfer-integrated-fix-*` prefix.
 The three-OS CI gate has not been observed green.
+
+### 2.2 Current Phase 2 Evidence-Contract State
+
+Branch `feature/nativeinfer-foundation` also contains the private
+`nativeinfer-spike-contract` crate used to freeze the ASR spike evidence contract
+before any backend or public API is added:
+
+- Task 1 (`2d1a096`) records the tracked Phase 2 design and execution plan;
+- Task 2 (`3eef2ac`) adds the private typed evidence document contract and acceptance
+  tests;
+- Task 3 (`dfb7c8f`, `e120756`, `a6d55d4`) adds the bounded strict wire parser and
+  corrective boundary evidence;
+- Task 4 adds a fallible, resource-bounded canonical JSON writer, exact canonical-byte
+  comparison, deterministic collection ordering, and SHA-256 hashing. Its entrypoints
+  intentionally remain crate-private until Task 5 can supply opaque locally validated
+  values.
+
+The Task 4 dependency review resolved `sha2 = 0.11.0` from the crates.io registry at
+checksum `446ba717509524cb3f22f17ecc096f10f4822d76ab5c0b9822c5f9c284e825f4`.
+Its manifest declares `MIT OR Apache-2.0`, Rust 1.85, and the RustCrypto hashes
+repository; that MSRV is compatible with the pinned workspace Rust 1.96 toolchain.
+The locked transitive tree is limited to `cfg-if`, `cpufeatures`/`libc`, and
+`digest` with `block-buffer`, `crypto-common`, `hybrid-array`, and `typenum`; it adds
+no backend, native SDK, HTTP, or async dependency.
+
+Task 5 is the next implementation unit. Do not expose Task 4 entrypoints directly and
+do not describe Phase 2 as complete: Tasks 5-14, the actual Qwen3-ASR backend spike,
+fixture evidence, public service routes, OpenLess integration, and cross-platform
+runtime validation remain outstanding. The exhaustive Task 4 proof harness is very
+large and slow; treat its future modularization as a maintenance follow-up without
+weakening its independent-oracle coverage.
 
 ## 3. How This Repository Was Created
 

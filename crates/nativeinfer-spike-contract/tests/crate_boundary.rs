@@ -64,7 +64,13 @@ fn private_contract_crate_has_one_way_dependency_boundary() {
     assert_eq!(contract["publish"], serde_json::json!([]));
     assert_eq!(
         dependency_names(contract),
-        BTreeSet::from(["nativeinfer-core", "serde", "serde_json", "thiserror"])
+        BTreeSet::from([
+            "nativeinfer-core",
+            "serde",
+            "serde_json",
+            "sha2",
+            "thiserror",
+        ])
     );
 
     let core = package(&metadata, "nativeinfer-core");

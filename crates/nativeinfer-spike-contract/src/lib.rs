@@ -2,6 +2,11 @@
 
 //! Experimental, workspace-private Phase 2 ASR evidence contract.
 
+#[allow(
+    dead_code,
+    reason = "crate-private Task 4 canonical core is consumed by later implementation slices"
+)]
+mod canonical;
 mod document;
 mod error;
 mod limits;
